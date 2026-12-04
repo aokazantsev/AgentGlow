@@ -14,6 +14,7 @@ namespace AgentGlow.Sources.OpenCode
         public DateTime StatusSinceUtc;
         public DateTime? ErrorUntilUtc;
         public int CrashedProcessId;
+        public readonly Dictionary<string, DateTime> RunningChildren = new Dictionary<string, DateTime>();
         public readonly Dictionary<string, PendingAttention> Pending = new Dictionary<string, PendingAttention>();
         public readonly HashSet<string> Retrying = new HashSet<string>();
 

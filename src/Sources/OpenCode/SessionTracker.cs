@@ -8,6 +8,7 @@ namespace AgentGlow.Sources.OpenCode
     {
         private const int MaxParentDepth = 16;
         private const int MaxSessions = 200;
+        private const int MaxChildren = 64;
         private const string CrashPlaceholderPrefix = "\0crash/";
         private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
         private static readonly TimeSpan DoneIdleAfter = TimeSpan.FromMinutes(1);
@@ -103,33 +104,46 @@ namespace AgentGlow.Sources.OpenCode
             switch (glowEvent.Kind)
             {
                 case GlowEventKinds.Busy:
+                {
                     ResumeAfterRetry(session, sessionId, nowUtc);
-                    if (!isChild)
-                    {
-                        if (!session.TurnOpen) session.TurnOpenedUtc = nowUtc;
-                        session.TurnOpen = true;
-                        BecomeWorking(session, nowUtc);
-                    }
-                    break;
-                case GlowEventKinds.Idle:
+                    bool opensBout;
                     if (isChild)
                     {
-                        ClearPendingOf(session, sessionId);
-                        ResumeAfterRetry(session, sessionId, nowUtc);
+                        bool known = session.RunningChildren.ContainsKey(sessionId);
+                        if (known || session.RunningChildren.Count < MaxChildren) session.RunningChildren[sessionId] = nowUtc;
+                        opensBout = !known;
                     }
                     else
                     {
-                        session.TurnOpen = false;
-                        BecomeDone(session, nowUtc);
+                        opensBout = !session.TurnOpen;
+                        session.TurnOpen = true;
                     }
+                    if (opensBout) session.TurnOpenedUtc = nowUtc;
+                    if (isChild && session.WorkStatus == GlowStatus.Error && !session.ErrorUntilUtc.HasValue) break;
+                    BecomeWorking(session, nowUtc);
+                    break;
+                }
+                case GlowEventKinds.Idle:
+                    ResumeAfterRetry(session, sessionId, nowUtc);
+                    ClearPendingOf(session, sessionId);
+                    if (isChild) session.RunningChildren.Remove(sessionId);
+                    else session.TurnOpen = false;
+                    if (!session.TurnOpen && session.RunningChildren.Count == 0) BecomeDone(session, nowUtc);
                     break;
                 case GlowEventKinds.Retry:
                     BecomeRetrying(session, sessionId, glowEvent.RetryAtMs, nowUtc);
                     break;
                 case GlowEventKinds.Error:
-                    if (!isChild)
+                    if (isChild)
+                    {
+                        ClearPendingOf(session, sessionId);
+                        session.RunningChildren.Remove(sessionId);
+                        if (!session.TurnOpen && session.RunningChildren.Count == 0) BecomeDone(session, nowUtc);
+                    }
+                    else
                     {
                         session.TurnOpen = false;
+                        session.RunningChildren.Clear();
                         session.Pending.Clear();
                         session.Retrying.Clear();
                         SetWorkStatus(session, GlowStatus.Error, nowUtc);
@@ -137,13 +151,15 @@ namespace AgentGlow.Sources.OpenCode
                     }
                     break;
                 case GlowEventKinds.Interrupted:
-                    if (isChild) ClearPendingOf(session, sessionId);
+                    ClearPendingOf(session, sessionId);
+                    if (isChild) session.RunningChildren.Remove(sessionId);
                     else
                     {
                         session.TurnOpen = false;
-                        BecomeDone(session, nowUtc);
+                        session.RunningChildren.Clear();
                     }
                     ResumeAfterRetry(session, sessionId, nowUtc);
+                    if (!session.TurnOpen && session.RunningChildren.Count == 0) BecomeDone(session, nowUtc);
                     break;
                 case GlowEventKinds.PermissionAsked:
                     session.Pending[RequestKey(glowEvent, "permission")] = new PendingAttention(GlowStatus.Permission, sessionId, nowUtc);
@@ -246,6 +262,8 @@ namespace AgentGlow.Sources.OpenCode
                 string before = Signature(session);
                 ClearPendingOf(session, sessionId);
                 ResumeAfterRetry(session, sessionId, nowUtc);
+                if (session.RunningChildren.Remove(sessionId) && session.WorkStatus == GlowStatus.Working
+                    && !session.TurnOpen && session.RunningChildren.Count == 0) BecomeDone(session, nowUtc);
                 if (Signature(session) != before) removed = true;
             }
             return removed;
@@ -265,7 +283,7 @@ namespace AgentGlow.Sources.OpenCode
 
         private static string Signature(SessionState session)
         {
-            return session.WorkStatus + "|" + session.Status + "|" + session.Pending.Count + "|" + session.Project;
+            return session.WorkStatus + "|" + session.Status + "|" + session.Pending.Count + "|" + session.RunningChildren.Count + "|" + session.Project;
         }
 
         public bool HasTrackedProcesses
@@ -300,6 +318,7 @@ namespace AgentGlow.Sources.OpenCode
         {
             session.Pending.Clear();
             session.Retrying.Clear();
+            session.RunningChildren.Clear();
             session.Process = null;
             session.CrashedProcessId = processId;
             session.TurnOpen = false;
@@ -327,9 +346,10 @@ namespace AgentGlow.Sources.OpenCode
             bool changed = false;
             foreach (SessionState session in sessions.Values)
             {
-                if (!session.TurnOpen) continue;
                 if (processId > 0 && session.Process != null && session.Process.ProcessId != processId) continue;
+                if (!session.TurnOpen && session.RunningChildren.Count == 0) continue;
                 session.TurnOpen = false;
+                session.RunningChildren.Clear();
                 session.LastEventUtc = nowUtc;
                 changed = true;
             }
@@ -379,9 +399,10 @@ namespace AgentGlow.Sources.OpenCode
                 bool retryOver = session.WorkStatus == GlowStatus.Error
                     && session.ErrorUntilUtc.HasValue
                     && session.ErrorUntilUtc.Value <= nowUtc;
+                bool boutOpen = session.TurnOpen || session.RunningChildren.Count > 0;
                 bool workingStale = session.WorkStatus == GlowStatus.Working
                     && session.Pending.Count == 0
-                    && (!session.TurnOpen
+                    && (!boutOpen
                         ? IsOlder(session.LastEventUtc, nowUtc, workingTimeoutMinutes)
                         : nowUtc - session.TurnOpenedUtc > OpenTurnMax);
                 bool doneStale = (session.WorkStatus == GlowStatus.Done || session.WorkStatus == GlowStatus.DoneIdle)
@@ -396,6 +417,7 @@ namespace AgentGlow.Sources.OpenCode
                 else if (workingStale || doneStale)
                 {
                     session.TurnOpen = false;
+                    session.RunningChildren.Clear();
                     SetWorkStatus(session, GlowStatus.Idle, nowUtc);
                     changed = true;
                 }
