@@ -13,7 +13,8 @@
 - Источник — папка `src\Sources\<Приложение>\` с классом, реализующим `IAgentSource` (`IAgentSource.cs`), и, если у
   приложения есть что прописывать, классом `IIntegration`. Регистрация — одна строка в `SourceCatalog.All`: из
   каталога строятся галочки установщика, шаг деинсталлятора, блоки меню трея, ключ `sources` в `settings.txt`.
-  Источники: `Claude` (хуки Claude Code, адрес `/hook`) и `Generic` (`/status`).
+  Источники: `Claude` (хуки Claude Code, адрес `/hook`), `OpenCode` (плагин OpenCode 2.x, `/opencode`) и `Generic`
+  (`/status`).
 - Один приёмник `EventListener` на `127.0.0.1:47651` раскладывает запросы по адресу. Проверка заголовка
   `X-AgentGlow: 1` (если источник `RequiresMarker`), отказ по `Origin` (если не `RequiresMarker`) и `Host` — в нём же. `OnReceive` источника вызывается на потоке
   приёма, пока соединение открыто (Claude по нему находит процесс), `Handle` — на UI-потоке.
@@ -30,6 +31,10 @@
   репозитория снова нужен `build.cmd nostart`. Установщик и деинсталлятор компилируют весь `src` (список — в
   `installer\obj\src.rsp`, без `AssemblyInfo.cs`) с `/main:AgentGlow.SetupProgram` / `.UninstallProgram`: каталог
   источников один для программы и установщика.
+- Плагин OpenCode — `plugin\agentglow.js`, вшивается ресурсом `AgentGlow.Plugin.js` (`build.cmd` и
+  `build-installer.cmd`, `/resource`): его читает `OpenCodePlugin` и кладёт в `~\.config\opencode\plugins\agentglow`.
+  Плагин — один файл на OpenCode 2.x: хост-модули `@opencode/plugin` и `effect` подставляет сам OpenCode, сборка и
+  `node_modules` ему не нужны. Имя ресурса правь и в `.cmd`.
 - Репозиторий и установленная копия (`C:\Program Files\AgentGlow`) — разные папки. Сборка трогает только свой
   `AgentGlow.exe`: занят — переименовывается в `AgentGlow.old.exe`. Установленный экземпляр обновляется
   установщиком. Два AgentGlow сразу не запустить: второй выходит по мьютексу.

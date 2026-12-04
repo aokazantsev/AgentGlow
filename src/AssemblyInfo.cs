@@ -2,11 +2,11 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("AgentGlow")]
-[assembly: AssemblyDescription("Статус ИИ-агентов (Claude Code и других) на RGB-подсветке через OpenRGB")]
+[assembly: AssemblyDescription("Статус ИИ-агентов (Claude Code, OpenCode и других) на RGB-подсветке через OpenRGB")]
 [assembly: AssemblyCompany("aokazantsev")]
 [assembly: AssemblyProduct("AgentGlow")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 aokazantsev. MIT License")]
-[assembly: AssemblyVersion("3.10.0.0")]
-[assembly: AssemblyFileVersion("3.10.0.0")]
-[assembly: AssemblyInformationalVersion("3.10")]
+[assembly: AssemblyVersion("3.11.0.0")]
+[assembly: AssemblyFileVersion("3.11.0.0")]
+[assembly: AssemblyInformationalVersion("3.11")]
 [assembly: ComVisible(false)]

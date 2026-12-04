@@ -4,8 +4,11 @@ AgentGlow.exe.config
 Uninstall.exe
 settings.txt
 sessions.txt
+sessions-opencode.txt
 log.txt
 log.old.txt
+status-history.txt
+status-history.old.txt
 installer/obj/
 dist/
 __pycache__/
