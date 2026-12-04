@@ -85,26 +85,26 @@ namespace AgentGlow.Sources.OpenCode
             if (glowEvent.Kind == GlowEventKinds.Hello)
             {
                 bool forgotten = tracker.ForgetCrashedExcept(glowEvent.ProcessId);
-                if (forgotten) AppLog.Append(LogPrefix + "server restarted, crash errors cleared -> " + tracker.TopStatus);
+                bool closed = tracker.CloseOpenTurns(glowEvent.ProcessId, nowUtc);
+                if (forgotten || closed) AppLog.Append(LogPrefix + "server restarted"
+                    + (forgotten ? ", crash errors cleared" : "") + (closed ? ", stale turns cleared" : "")
+                    + " -> " + tracker.TopStatus);
                 AppLog.Append(LogPrefix + "plugin connected, pid=" + glowEvent.ProcessId + ", plugin version=" + glowEvent.PluginVersion
                     + ", project=" + ProjectOf(glowEvent.Directory)
                     + (glowEvent.PluginVersion < OpenCodePlugin.CurrentVersion ? " (outdated)" : ""));
-                if (forgotten) Save();
-                return forgotten;
+                if (forgotten || closed) Save();
+                return forgotten || closed;
             }
             bool changed = tracker.Apply(glowEvent, nowUtc);
-            if (glowEvent.Kind != GlowEventKinds.Activity)
-            {
-                AppLog.Append(LogPrefix + glowEvent.Kind
-                    + " session=" + ShortId(glowEvent.SessionId ?? "-")
-                    + (glowEvent.ParentId == null ? "" : " parent=" + ShortId(glowEvent.ParentId))
-                    + " pid=" + glowEvent.ProcessId
-                    + (glowEvent.RequestId == null ? "" : " request=" + ShortId(glowEvent.RequestId))
-                    + (glowEvent.ErrorName == null ? "" : " error=" + glowEvent.ErrorName)
-                    + " session:" + tracker.StatusOf(glowEvent.SessionId ?? "")
-                    + " -> " + tracker.TopStatus);
-                Save();
-            }
+            AppLog.Append(LogPrefix + glowEvent.Kind
+                + " session=" + ShortId(glowEvent.SessionId ?? "-")
+                + (glowEvent.ParentId == null ? "" : " parent=" + ShortId(glowEvent.ParentId))
+                + " pid=" + glowEvent.ProcessId
+                + (glowEvent.RequestId == null ? "" : " request=" + ShortId(glowEvent.RequestId))
+                + (glowEvent.ErrorName == null ? "" : " error=" + glowEvent.ErrorName)
+                + " session:" + tracker.StatusOf(glowEvent.SessionId ?? "")
+                + " -> " + tracker.TopStatus);
+            Save();
             return changed;
         }
 

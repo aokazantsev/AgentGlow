@@ -11,6 +11,7 @@ namespace AgentGlow.Sources.OpenCode
         private const string CrashPlaceholderPrefix = "\0crash/";
         private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
         private static readonly TimeSpan DoneIdleAfter = TimeSpan.FromMinutes(1);
+        private static readonly TimeSpan OpenTurnMax = TimeSpan.FromHours(3);
         private static readonly TimeSpan RetryErrorGrace = TimeSpan.FromSeconds(20);
         private static readonly TimeSpan RetryErrorDefault = TimeSpan.FromSeconds(60);
         private const long MaxEpochMs = 4102444800000L;
@@ -103,7 +104,12 @@ namespace AgentGlow.Sources.OpenCode
             {
                 case GlowEventKinds.Busy:
                     ResumeAfterRetry(session, sessionId, nowUtc);
-                    if (!isChild) BecomeWorking(session, nowUtc);
+                    if (!isChild)
+                    {
+                        if (!session.TurnOpen) session.TurnOpenedUtc = nowUtc;
+                        session.TurnOpen = true;
+                        BecomeWorking(session, nowUtc);
+                    }
                     break;
                 case GlowEventKinds.Idle:
                     if (isChild)
@@ -113,6 +119,7 @@ namespace AgentGlow.Sources.OpenCode
                     }
                     else
                     {
+                        session.TurnOpen = false;
                         BecomeDone(session, nowUtc);
                     }
                     break;
@@ -122,6 +129,7 @@ namespace AgentGlow.Sources.OpenCode
                 case GlowEventKinds.Error:
                     if (!isChild)
                     {
+                        session.TurnOpen = false;
                         session.Pending.Clear();
                         session.Retrying.Clear();
                         SetWorkStatus(session, GlowStatus.Error, nowUtc);
@@ -130,7 +138,11 @@ namespace AgentGlow.Sources.OpenCode
                     break;
                 case GlowEventKinds.Interrupted:
                     if (isChild) ClearPendingOf(session, sessionId);
-                    else BecomeDone(session, nowUtc);
+                    else
+                    {
+                        session.TurnOpen = false;
+                        BecomeDone(session, nowUtc);
+                    }
                     ResumeAfterRetry(session, sessionId, nowUtc);
                     break;
                 case GlowEventKinds.PermissionAsked:
@@ -290,6 +302,7 @@ namespace AgentGlow.Sources.OpenCode
             session.Retrying.Clear();
             session.Process = null;
             session.CrashedProcessId = processId;
+            session.TurnOpen = false;
             session.ErrorUntilUtc = null;
             session.LastEventUtc = nowUtc;
             SetWorkStatus(session, GlowStatus.Error, nowUtc);
@@ -307,6 +320,20 @@ namespace AgentGlow.Sources.OpenCode
                 sessions.Remove(id);
             }
             return forgotten.Count > 0;
+        }
+
+        public bool CloseOpenTurns(int processId, DateTime nowUtc)
+        {
+            bool changed = false;
+            foreach (SessionState session in sessions.Values)
+            {
+                if (!session.TurnOpen) continue;
+                if (processId > 0 && session.Process != null && session.Process.ProcessId != processId) continue;
+                session.TurnOpen = false;
+                session.LastEventUtc = nowUtc;
+                changed = true;
+            }
+            return changed;
         }
 
         public bool RemoveProcess(int processId)
@@ -354,7 +381,9 @@ namespace AgentGlow.Sources.OpenCode
                     && session.ErrorUntilUtc.Value <= nowUtc;
                 bool workingStale = session.WorkStatus == GlowStatus.Working
                     && session.Pending.Count == 0
-                    && IsOlder(session.LastEventUtc, nowUtc, workingTimeoutMinutes);
+                    && (!session.TurnOpen
+                        ? IsOlder(session.LastEventUtc, nowUtc, workingTimeoutMinutes)
+                        : nowUtc - session.TurnOpenedUtc > OpenTurnMax);
                 bool doneStale = (session.WorkStatus == GlowStatus.Done || session.WorkStatus == GlowStatus.DoneIdle)
                     && IsOlder(session.StatusSinceUtc, nowUtc, doneTimeoutMinutes);
                 if (retryOver)
@@ -366,6 +395,7 @@ namespace AgentGlow.Sources.OpenCode
                 }
                 else if (workingStale || doneStale)
                 {
+                    session.TurnOpen = false;
                     SetWorkStatus(session, GlowStatus.Idle, nowUtc);
                     changed = true;
                 }

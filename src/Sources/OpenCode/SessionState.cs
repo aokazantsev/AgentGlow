@@ -8,6 +8,8 @@ namespace AgentGlow.Sources.OpenCode
         public string Project;
         public ProcessIdentity Process;
         public GlowStatus WorkStatus;
+        public bool TurnOpen;
+        public DateTime TurnOpenedUtc;
         public DateTime LastEventUtc;
         public DateTime StatusSinceUtc;
         public DateTime? ErrorUntilUtc;

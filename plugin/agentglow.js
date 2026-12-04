@@ -1,9 +1,9 @@
-// AgentGlow plugin version=3 port={{PORT}}
+// AgentGlow plugin version=4 port={{PORT}}
 // Пересылает состояние сессий OpenCode программе AgentGlow на 127.0.0.1. Тексты запросов и ответов не пересылаются.
 // Плагин ничего не читает у OpenCode кроме событий, не обращается к его серверу и не блокирует его: AGENTGLOW_DISABLE=1 отключает.
 import { Plugin } from "@opencode/plugin"
 
-const VERSION = 3
+const VERSION = 4
 const EVENT_URL = "http://127.0.0.1:{{PORT}}/opencode"
 const SEND_TIMEOUT_MS = 1500
 const BACKOFF_MS = 10000

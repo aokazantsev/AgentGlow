@@ -9,7 +9,6 @@ namespace AgentGlow.Sources.OpenCode
     internal static class SessionStore
     {
         private const char FieldSeparator = '\t';
-        private const int FieldCount = 7;
 
         private static readonly string FilePath = UserDataPaths.File("sessions-opencode.txt");
 
@@ -57,7 +56,7 @@ namespace AgentGlow.Sources.OpenCode
             {
                 SessionState session;
                 string[] fields = line.Split(FieldSeparator);
-                if (fields.Length != FieldCount || !TryParse(fields, out session)) continue;
+                if (fields.Length != 7 || !TryParse(fields, out session)) continue;
                 if (session.Process != null && !session.Process.IsAlive()) continue;
                 sessions.Add(new KeyValuePair<string, SessionState>(fields[0], session));
             }

@@ -8,7 +8,7 @@ namespace AgentGlow.Sources.OpenCode
 {
     internal static class OpenCodePlugin
     {
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
 
         private const string ResourceName = "AgentGlow.Plugin.js";
         private const string PortToken = "{{PORT}}";

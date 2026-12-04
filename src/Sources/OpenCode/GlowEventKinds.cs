@@ -5,7 +5,6 @@ namespace AgentGlow.Sources.OpenCode
         public const string Hello = "hello";
         public const string SessionCreated = "session.created";
         public const string SessionDeleted = "session.deleted";
-        public const string Activity = "activity";
         public const string Busy = "busy";
         public const string Idle = "idle";
         public const string Retry = "retry";
