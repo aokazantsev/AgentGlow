@@ -1,9 +1,9 @@
-// AgentGlow plugin version=4 port={{PORT}}
+// AgentGlow plugin version=5 port={{PORT}}
 // Пересылает состояние сессий OpenCode программе AgentGlow на 127.0.0.1. Тексты запросов и ответов не пересылаются.
 // Плагин ничего не читает у OpenCode кроме событий, не обращается к его серверу и не блокирует его: AGENTGLOW_DISABLE=1 отключает.
 import { Plugin } from "@opencode/plugin"
 
-const VERSION = 4
+const VERSION = 5
 const EVENT_URL = "http://127.0.0.1:{{PORT}}/opencode"
 const SEND_TIMEOUT_MS = 1500
 const BACKOFF_MS = 10000
@@ -39,7 +39,7 @@ export default Plugin.define({
         await fetch(EVENT_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-AgentGlow": "1" },
-          body: JSON.stringify({ pluginVersion: VERSION, pid: process.pid, ...payload }),
+          body: JSON.stringify({ pluginVersion: VERSION, pid: process.pid, parentId: parents.get(payload.sessionId) ?? null, ...payload }),
           signal: controller.signal,
         })
       } catch {

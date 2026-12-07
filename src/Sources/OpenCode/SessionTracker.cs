@@ -341,21 +341,6 @@ namespace AgentGlow.Sources.OpenCode
             return forgotten.Count > 0;
         }
 
-        public bool CloseOpenTurns(int processId, DateTime nowUtc)
-        {
-            bool changed = false;
-            foreach (SessionState session in sessions.Values)
-            {
-                if (processId > 0 && session.Process != null && session.Process.ProcessId != processId) continue;
-                if (!session.TurnOpen && session.RunningChildren.Count == 0) continue;
-                session.TurnOpen = false;
-                session.RunningChildren.Clear();
-                session.LastEventUtc = nowUtc;
-                changed = true;
-            }
-            return changed;
-        }
-
         public bool RemoveProcess(int processId)
         {
             var ended = new List<string>();

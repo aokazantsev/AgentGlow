@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace AgentGlow.Sources.OpenCode
 {
     internal sealed class OpenCodeIntegration : IIntegration
@@ -14,7 +16,17 @@ namespace AgentGlow.Sources.OpenCode
 
         public string Location
         {
-            get { return OpenCodePlugin.PluginPath; }
+            get
+            {
+                try
+                {
+                    return OpenCodePlugin.PluginPath;
+                }
+                catch (IOException error)
+                {
+                    return error.Message;
+                }
+            }
         }
 
         public bool IsInstalled(int port)

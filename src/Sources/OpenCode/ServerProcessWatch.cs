@@ -8,12 +8,28 @@ namespace AgentGlow.Sources.OpenCode
     internal sealed class ServerProcessWatch : IDisposable
     {
         private const int ConsoleCtrlExit = unchecked((int)0xC000013A);
+        private const int ForcedKillExit = -1;
 
         private readonly Dictionary<int, Process> watched = new Dictionary<int, Process>();
 
         public int Count
         {
             get { return watched.Count; }
+        }
+
+        public static bool HasEnded(int processId)
+        {
+            try
+            {
+                using (Process.GetProcessById(processId))
+                {
+                    return false;
+                }
+            }
+            catch (ArgumentException)
+            {
+                return true;
+            }
         }
 
         public void Watch(int processId)
@@ -57,7 +73,7 @@ namespace AgentGlow.Sources.OpenCode
 
         public static bool IsCrash(int exitCode)
         {
-            return exitCode < 0 && exitCode != ConsoleCtrlExit;
+            return exitCode < 0 && exitCode != ConsoleCtrlExit && exitCode != ForcedKillExit;
         }
 
         public void Dispose()

@@ -10,6 +10,7 @@ namespace AgentGlow.Sources.OpenCode
         private readonly SessionTracker tracker = new SessionTracker();
         private readonly IIntegration integration = new OpenCodeIntegration();
         private readonly ServerProcessWatch servers = new ServerProcessWatch();
+        private readonly HashSet<int> connectedServers = new HashSet<int>();
         private string lastEventLabel = "";
 
         public string Id
@@ -84,16 +85,17 @@ namespace AgentGlow.Sources.OpenCode
             servers.Watch(glowEvent.ProcessId);
             if (glowEvent.Kind == GlowEventKinds.Hello)
             {
+                if (!connectedServers.Add(glowEvent.ProcessId))
+                {
+                    AppLog.Append(LogPrefix + "plugin connected again, pid=" + glowEvent.ProcessId + ", plugin version=" + glowEvent.PluginVersion);
+                    return false;
+                }
                 bool forgotten = tracker.ForgetCrashedExcept(glowEvent.ProcessId);
-                bool closed = tracker.CloseOpenTurns(glowEvent.ProcessId, nowUtc);
-                if (forgotten || closed) AppLog.Append(LogPrefix + "server restarted"
-                    + (forgotten ? ", crash errors cleared" : "") + (closed ? ", stale turns cleared" : "")
-                    + " -> " + tracker.TopStatus);
+                if (forgotten) AppLog.Append(LogPrefix + "server restarted, crash errors cleared -> " + tracker.TopStatus);
                 AppLog.Append(LogPrefix + "plugin connected, pid=" + glowEvent.ProcessId + ", plugin version=" + glowEvent.PluginVersion
-                    + ", project=" + ProjectOf(glowEvent.Directory)
                     + (glowEvent.PluginVersion < OpenCodePlugin.CurrentVersion ? " (outdated)" : ""));
-                if (forgotten || closed) Save();
-                return forgotten || closed;
+                if (forgotten) Save();
+                return forgotten;
             }
             bool changed = tracker.Apply(glowEvent, nowUtc);
             AppLog.Append(LogPrefix + glowEvent.Kind
@@ -127,8 +129,10 @@ namespace AgentGlow.Sources.OpenCode
         public bool CheckLiveness(DateTime nowUtc)
         {
             bool changed = false;
+            connectedServers.RemoveWhere(ServerProcessWatch.HasEnded);
             foreach (KeyValuePair<int, int> exited in servers.TakeExited())
             {
+                connectedServers.Remove(exited.Key);
                 string code = "0x" + exited.Value.ToString("X8");
                 if (ServerProcessWatch.IsCrash(exited.Value))
                 {
@@ -166,6 +170,7 @@ namespace AgentGlow.Sources.OpenCode
         {
             tracker.Clear();
             servers.Dispose();
+            connectedServers.Clear();
         }
 
         public void Load()
@@ -183,14 +188,6 @@ namespace AgentGlow.Sources.OpenCode
             return glowEvent.Kind
                 + (glowEvent.ErrorName == null ? "" : " " + glowEvent.ErrorName)
                 + (glowEvent.RequestId == null ? "" : " " + glowEvent.RequestId);
-        }
-
-        private static string ProjectOf(string directory)
-        {
-            if (directory == null) return "?";
-            string trimmed = directory.TrimEnd('\\', '/');
-            int separator = trimmed.LastIndexOfAny(new[] { '\\', '/' });
-            return separator >= 0 ? trimmed.Substring(separator + 1) : trimmed;
         }
 
         private static string ShortId(string value)

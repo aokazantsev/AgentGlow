@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -8,7 +9,7 @@ namespace AgentGlow.Sources.OpenCode
 {
     internal static class OpenCodePlugin
     {
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
 
         private const string ResourceName = "AgentGlow.Plugin.js";
         private const string PortToken = "{{PORT}}";
@@ -40,7 +41,14 @@ namespace AgentGlow.Sources.OpenCode
                 {
                     baseDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
                 }
-                return Path.Combine(baseDirectory, "opencode");
+                try
+                {
+                    return Path.Combine(baseDirectory, "opencode");
+                }
+                catch (ArgumentException)
+                {
+                    throw new IOException("XDG_CONFIG_HOME - недопустимый путь: " + baseDirectory);
+                }
             }
         }
 
@@ -49,9 +57,13 @@ namespace AgentGlow.Sources.OpenCode
             try
             {
                 Match header = ReadHeader();
+                int version;
+                int installedPort;
                 return header != null
-                    && int.Parse(header.Groups[1].Value) == CurrentVersion
-                    && int.Parse(header.Groups[2].Value) == port;
+                    && int.TryParse(header.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out version)
+                    && version == CurrentVersion
+                    && int.TryParse(header.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out installedPort)
+                    && installedPort == port;
             }
             catch (IOException)
             {

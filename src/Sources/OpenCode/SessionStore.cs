@@ -52,6 +52,10 @@ namespace AgentGlow.Sources.OpenCode
             {
                 return sessions;
             }
+            catch (UnauthorizedAccessException)
+            {
+                return sessions;
+            }
             foreach (string line in lines)
             {
                 SessionState session;
