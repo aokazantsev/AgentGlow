@@ -1,0 +1,8 @@
+{"about": "вопрос с ответом и вопрос с отказом"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "question.asked", "sessionId": "root0001", "requestId": "req00001"}, "expect": "Question"}
+{"after": 3600, "expect": "Question"}
+{"after": 1, "event": {"kind": "question.replied", "sessionId": "root0001", "requestId": "req00001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "question.asked", "sessionId": "root0001", "requestId": "req00002"}, "expect": "Question"}
+{"after": 5, "event": {"kind": "question.rejected", "sessionId": "root0001", "requestId": "req00002"}, "expect": "Working"}
+{"after": 1, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Done"}

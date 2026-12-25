@@ -14,6 +14,8 @@ namespace AgentGlow
         DateTime LatestEventUtc { get; }
         string LastEventLabel { get; }
         string LastTurnKey { get; }
+        string LastThreadKey { get; }
+        Dictionary<string, object> LastEventRecord { get; }
         bool NeedsLivenessTimer { get; }
         int LivenessIntervalMs { get; }
         void OnReceive(EventRequest request);

@@ -1,0 +1,12 @@
+{"about": "все статусы адреса /status"}
+{"after": 0, "event": {"app": "tool", "session": "s1", "status": "working"}, "expect": "Working"}
+{"after": 5, "event": {"app": "tool", "session": "s1", "status": "permission"}, "expect": "Permission"}
+{"after": 5, "event": {"app": "tool", "session": "s1", "status": "question"}, "expect": "Question"}
+{"after": 5, "event": {"app": "tool", "session": "s1", "status": "error"}, "expect": "Error"}
+{"after": 5, "event": {"app": "tool", "session": "s1", "status": "done"}, "expect": "Done"}
+{"after": 60, "expect": "DoneIdle"}
+{"after": 7200, "expect": "Idle"}
+{"after": 5, "event": {"app": "tool", "session": "s1", "status": "working"}, "expect": "Working"}
+{"after": 5, "event": {"app": "tool", "session": "s1", "status": "nonsense"}, "expect": "Working"}
+{"after": 1800, "expect": "Idle"}
+{"after": 5, "event": {"app": "tool", "session": "s1", "status": "ended"}, "expect": "none"}

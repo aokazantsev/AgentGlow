@@ -1,0 +1,6 @@
+{"about": "ошибка хода и следующий запрос"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 20, "event": {"session_id": "11111111", "hook_event_name": "StopFailure"}, "expect": "Error"}
+{"after": 3600, "expect": "Error"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}

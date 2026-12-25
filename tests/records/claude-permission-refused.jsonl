@@ -1,0 +1,6 @@
+{"about": "отказ в разрешении"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": {"command": "c1"}}, "expect": "Working"}
+{"after": 6, "event": {"session_id": "11111111", "hook_event_name": "Notification", "notification_type": "permission_prompt"}, "expect": "Permission"}
+{"after": 30, "event": {"session_id": "11111111", "hook_event_name": "PostToolUseFailure", "tool_name": "Bash", "tool_input": {"command": "c1"}}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}

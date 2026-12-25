@@ -6,7 +6,7 @@ namespace AgentGlow
     internal static class AppIdentity
     {
         public const string Name = "AgentGlow";
-        public const string Version = "3.14";
+        public const string Version = "3.15";
         public const string UpdateSetupArguments = "";
         public const string UpdateKeeps = "настройки сохранятся";
         public const string ExecutableName = "AgentGlow.exe";
@@ -22,9 +22,6 @@ namespace AgentGlow
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Name); }
         }
 
-        public static string DataDirectory
-        {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name); }
-        }
+        public static string DataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name);
     }
 }

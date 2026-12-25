@@ -1,0 +1,5 @@
+{"about": "повтор запроса к модели"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "retry", "sessionId": "root0001"}, "expect": "Error"}
+{"after": 10, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Done"}

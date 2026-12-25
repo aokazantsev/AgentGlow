@@ -1,0 +1,3 @@
+{"about": "сессия удалена"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "session.deleted", "sessionId": "root0001"}, "expect": "none"}

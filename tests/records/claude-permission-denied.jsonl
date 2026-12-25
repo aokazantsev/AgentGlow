@@ -1,0 +1,5 @@
+{"about": "запрет авто-режима"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": {"command": "c1"}}, "expect": "Working"}
+{"after": 1, "event": {"session_id": "11111111", "hook_event_name": "PermissionDenied", "tool_name": "Bash", "tool_input": {"command": "c1"}}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}

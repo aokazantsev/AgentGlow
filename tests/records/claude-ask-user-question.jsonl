@@ -1,0 +1,7 @@
+{"about": "вопрос инструментом AskUserQuestion"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion", "tool_input": {"call": "a1"}}, "expect": "Question"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "PermissionRequest", "tool_name": "AskUserQuestion", "tool_input": {"call": "a1"}}, "expect": "Question"}
+{"after": 6, "event": {"session_id": "11111111", "hook_event_name": "Notification", "notification_type": "permission_prompt"}, "expect": "Question"}
+{"after": 40, "event": {"session_id": "11111111", "hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion", "tool_input": {"call": "a1"}}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}

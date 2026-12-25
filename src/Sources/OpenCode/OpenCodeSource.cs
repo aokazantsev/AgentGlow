@@ -12,6 +12,8 @@ namespace AgentGlow.Sources.OpenCode
         private readonly ServerProcessWatch servers = new ServerProcessWatch();
         private readonly HashSet<int> connectedServers = new HashSet<int>();
         private string lastEventLabel = "";
+        private string lastThreadKey;
+        private Dictionary<string, object> lastEventRecord;
 
         public string Id
         {
@@ -58,6 +60,16 @@ namespace AgentGlow.Sources.OpenCode
             get { return null; }
         }
 
+        public string LastThreadKey
+        {
+            get { return lastThreadKey; }
+        }
+
+        public Dictionary<string, object> LastEventRecord
+        {
+            get { return lastEventRecord; }
+        }
+
         public int LivenessIntervalMs
         {
             get { return SourceSet.DefaultLivenessIntervalMs; }
@@ -76,12 +88,15 @@ namespace AgentGlow.Sources.OpenCode
         {
             GlowEvent glowEvent = GlowEventParser.Parse(request.Body);
             lastEventLabel = "unparsed";
+            lastThreadKey = null;
+            lastEventRecord = null;
             if (glowEvent == null)
             {
                 AppLog.Append(LogPrefix + "unparsed event, " + request.Body.Length + " chars");
                 return false;
             }
             lastEventLabel = Label(glowEvent);
+            lastEventRecord = GlowEventRecord.Of(glowEvent);
             servers.Watch(glowEvent.ProcessId);
             if (glowEvent.Kind == GlowEventKinds.Hello)
             {
@@ -98,6 +113,7 @@ namespace AgentGlow.Sources.OpenCode
                 return forgotten;
             }
             bool changed = tracker.Apply(glowEvent, nowUtc);
+            if (glowEvent.SessionId != null) lastThreadKey = ThreadKey(tracker.RootOf(glowEvent.SessionId));
             AppLog.Append(LogPrefix + glowEvent.Kind
                 + " session=" + ShortId(glowEvent.SessionId ?? "-")
                 + (glowEvent.ParentId == null ? "" : " parent=" + ShortId(glowEvent.ParentId))
@@ -119,8 +135,9 @@ namespace AgentGlow.Sources.OpenCode
                 thread.Source = DisplayName;
                 thread.Project = pair.Value.Project;
                 thread.IdTail = Tail(pair.Key);
-                thread.Key = "opencode/" + ShortId(pair.Key);
+                thread.Key = ThreadKey(pair.Key);
                 thread.Status = pair.Value.Status;
+                thread.Detail = pair.Value.Detail;
                 threads.Add(thread);
             }
             return threads;
@@ -190,7 +207,12 @@ namespace AgentGlow.Sources.OpenCode
                 + (glowEvent.RequestId == null ? "" : " " + glowEvent.RequestId);
         }
 
-        private static string ShortId(string value)
+        private static string ThreadKey(string sessionId)
+        {
+            return "opencode/" + ShortId(sessionId);
+        }
+
+        public static string ShortId(string value)
         {
             return value.Length > 8 ? value.Substring(value.Length - 8) : value;
         }

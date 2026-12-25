@@ -1,0 +1,7 @@
+{"about": "вопрос с кнопками и ответ человека"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "PostToolUse", "tool_name": "mcp__ccd_turn__wrap_up", "tool_input": {"call": "a1", "blocked": true}}, "expect": "Question"}
+{"after": 1, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Question"}
+{"after": 600, "expect": "Question"}
+{"after": 30, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}

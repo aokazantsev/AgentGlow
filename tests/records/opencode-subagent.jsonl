@@ -1,0 +1,8 @@
+{"about": "субагент доработал после хода и разбудил тред"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "session.created", "sessionId": "child001", "parentId": "root0001"}, "expect": "Working"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "child001", "parentId": "root0001"}, "expect": "Working"}
+{"after": 9, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 19, "event": {"kind": "idle", "sessionId": "child001", "parentId": "root0001"}, "expect": "Done"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 2, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Done"}

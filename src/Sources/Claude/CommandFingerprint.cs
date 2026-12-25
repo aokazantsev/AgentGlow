@@ -6,7 +6,7 @@ namespace AgentGlow.Sources.Claude
     internal static class CommandFingerprint
     {
         private const int MaxLength = 200;
-        private const string ShellCommandMarker = "&& eval ";
+        private const string EvalMarker = "eval ";
 
         public static string OfCommand(string command)
         {
@@ -18,9 +18,19 @@ namespace AgentGlow.Sources.Claude
         public static bool ShellRuns(string shellCommandLine, string commandFingerprint)
         {
             if (shellCommandLine == null || commandFingerprint == null) return false;
-            int marker = shellCommandLine.IndexOf(ShellCommandMarker, StringComparison.Ordinal);
-            if (marker < 0) return false;
-            return Of(shellCommandLine.Substring(marker + ShellCommandMarker.Length)).StartsWith(commandFingerprint, StringComparison.Ordinal);
+            int marker = shellCommandLine.IndexOf(EvalMarker, StringComparison.Ordinal);
+            while (marker >= 0)
+            {
+                int start = marker + EvalMarker.Length;
+                if (Of(shellCommandLine.Substring(start)).StartsWith(commandFingerprint, StringComparison.Ordinal)) return true;
+                marker = shellCommandLine.IndexOf(EvalMarker, start, StringComparison.Ordinal);
+            }
+            return false;
+        }
+
+        public static bool HasCommand(string shellCommandLine)
+        {
+            return shellCommandLine != null && shellCommandLine.IndexOf(EvalMarker, StringComparison.Ordinal) >= 0;
         }
 
         private static string Of(string text)

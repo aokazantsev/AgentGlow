@@ -1,0 +1,5 @@
+{"about": "прерывание по Esc: сигнала нет, гаснет по таймауту"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "PostToolUse", "tool_name": "Read"}, "expect": "Working"}
+{"after": 1794, "expect": "Working"}
+{"after": 6, "expect": "Idle"}

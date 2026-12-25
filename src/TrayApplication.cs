@@ -39,6 +39,7 @@ namespace AgentGlow
         private readonly Stopwatch animationClock = new Stopwatch();
         private readonly Dictionary<string, bool> integrationInstalled = new Dictionary<string, bool>();
         private readonly StatusHistory history = new StatusHistory();
+        private readonly EventJournal journal = new EventJournal();
         private SourceSet sources;
         private AppSettings settings;
         private EventListener listener;
@@ -119,6 +120,7 @@ namespace AgentGlow
             }
             Connect();
             history.Mark("start " + AppIdentity.Version);
+            journal.Mark("start " + AppIdentity.Version, new List<StatusChange>());
             Refresh("start");
             UpdateUsageState();
             Usage.Start();
@@ -174,6 +176,7 @@ namespace AgentGlow
             lighting.Apply(parked, null);
             AppLog.Append(reason + ": lighting parked as " + parked.Kind + (lighting.IsConnected ? "" : ", OpenRGB not connected"));
             history.Mark("parked: " + reason);
+            journal.Mark("parked: " + reason, new List<StatusChange>());
         }
 
         private void StartListener()
@@ -216,8 +219,9 @@ namespace AgentGlow
             history.Stamp = request.Received;
             try
             {
-                if (changed) Refresh(cause);
-                else RecordHistory(cause);
+                if (changed) UpdateLighting();
+                List<ThreadInfo> threads = sources.Threads();
+                journal.Event(request.Received, source, threads, history.Record(threads, ShownState(), cause));
                 if (source.LastTurnKey != null) history.Event(source.LastTurnKey, cause);
             }
             finally
@@ -250,6 +254,12 @@ namespace AgentGlow
 
         private void Refresh(string cause)
         {
+            UpdateLighting();
+            journal.Tick(cause, history.Record(sources.Threads(), ShownState(), cause));
+        }
+
+        private void UpdateLighting()
+        {
             if (previewEffect != null) lighting.Apply(previewEffect, null);
             else if (paused) lighting.Apply(ParkedEffect(), null);
             else if (IsDark()) lighting.Apply(DarkEffect, null);
@@ -258,12 +268,6 @@ namespace AgentGlow
             if (!lighting.IsConnected) reconnectTimer.Start();
             UpdateAnimationTimer();
             UpdateTrayIcon();
-            RecordHistory(cause);
-        }
-
-        private void RecordHistory(string cause)
-        {
-            history.Record(sources.Threads(), ShownState(), cause);
         }
 
         private string ShownState()
@@ -392,6 +396,7 @@ namespace AgentGlow
             var pauseItem = new ToolStripMenuItem("Приостановить индикацию", null, OnPauseClick);
             pauseItem.Checked = paused;
             menu.Items.Add(pauseItem);
+            menu.Items.Add(new ToolStripMenuItem("Статус неверный — сохранить снимок", null, OnWrongStatusClick));
             menu.Items.Add(new ToolStripMenuItem("Сбросить статусы сессий", null, OnResetClick));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Настройки…", null, OnSettingsClick));
@@ -548,6 +553,31 @@ namespace AgentGlow
             string problem = enabled ? Autostart.Disable() : Autostart.Enable(Application.ExecutablePath);
             Usage.SetState("autostart", Autostart.IsEnabled());
             if (problem != null) MessageBox.Show(problem, AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private void OnWrongStatusClick(object sender, EventArgs e)
+        {
+            try
+            {
+                string path = StatusSnapshot.Save(DateTime.Now, ShownState(), sources.ThreadsByStatus(), history);
+                journal.Mark("wrong status: " + System.IO.Path.GetFileName(path), new List<StatusChange>());
+                AppLog.Append("wrong status reported, snapshot " + System.IO.Path.GetFileName(path));
+                ShowBalloon(5000, "Снимок статусов сохранён: " + path, ToolTipIcon.Info);
+            }
+            catch (System.IO.IOException error)
+            {
+                ReportSnapshotProblem(error.Message);
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                ReportSnapshotProblem(error.Message);
+            }
+        }
+
+        private static void ReportSnapshotProblem(string problem)
+        {
+            AppLog.Append("status snapshot not saved: " + problem);
+            MessageBox.Show("Не удалось сохранить снимок статусов: " + problem, AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void OnResetClick(object sender, EventArgs e)

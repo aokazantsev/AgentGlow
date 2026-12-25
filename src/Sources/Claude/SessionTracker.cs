@@ -16,6 +16,12 @@ namespace AgentGlow.Sources.Claude
         private static readonly TimeSpan OtherActorsWindow = TimeSpan.FromMinutes(5);
 
         private readonly Dictionary<string, SessionState> sessions = new Dictionary<string, SessionState>();
+        private readonly IShellProbe shellProbe;
+
+        public SessionTracker(IShellProbe shellProbe)
+        {
+            this.shellProbe = shellProbe;
+        }
 
         public GlowStatus TopStatus
         {
@@ -178,6 +184,7 @@ namespace AgentGlow.Sources.Claude
             permission.OthersActive = new HashSet<string>(candidates.Values).Count > 1
                 || (existing != null && existing.OthersActive)
                 || OthersSeenRecently(session, candidates.Values, nowUtc);
+            if (existing == null) session.UnknownShell = null;
             session.Pending[PermissionCandidatesKey] = permission;
         }
 
@@ -306,9 +313,9 @@ namespace AgentGlow.Sources.Claude
             foreach (SessionState session in sessions.Values)
             {
                 if (session.Process == null || !HasPendingPermission(session)) continue;
-                List<ProcessIdentity> shells = ProcessTree.ShellChildren(session.Process.ProcessId);
+                List<ProcessIdentity> shells = shellProbe.ShellChildren(session.Process.ProcessId);
                 if (shells.Count == 0) continue;
-                bool approved = ResolveStartedCommands(session, shells);
+                bool approved = ResolveStartedCommands(session, shells, nowUtc);
                 if (PromoteByNewShell(session, shells)) approved = true;
                 if (!approved) continue;
                 if (session.WorkStatus != GlowStatus.Error) session.WorkStatus = GlowStatus.Working;
@@ -318,7 +325,7 @@ namespace AgentGlow.Sources.Claude
             return changed;
         }
 
-        private static bool ResolveStartedCommands(SessionState session, List<ProcessIdentity> shells)
+        private bool ResolveStartedCommands(SessionState session, List<ProcessIdentity> shells, DateTime nowUtc)
         {
             PendingAttention candidates;
             if (!session.Pending.TryGetValue(PermissionCandidatesKey, out candidates)) return false;
@@ -330,6 +337,8 @@ namespace AgentGlow.Sources.Claude
                 if (!session.OpenPermissionRequests.TryGetValue(callKey, out record) || record.CommandFingerprint == null) continue;
                 if (AnyShellRuns(shells, record, commandLines)) started.Add(callKey);
             }
+            if (started.Count > 0) session.UnknownShell = null;
+            else if (session.UnknownShell == null) session.UnknownShell = UnknownShell(candidates, shells, commandLines, nowUtc);
             foreach (string callKey in started)
             {
                 ResolveCall(session, callKey);
@@ -337,7 +346,19 @@ namespace AgentGlow.Sources.Claude
             return started.Count > 0;
         }
 
-        private static bool AnyShellRuns(List<ProcessIdentity> shells, PermissionRequestRecord record, Dictionary<int, string> commandLines)
+        private static string UnknownShell(PendingAttention candidates, List<ProcessIdentity> shells, Dictionary<int, string> commandLines, DateTime nowUtc)
+        {
+            foreach (ProcessIdentity shell in shells)
+            {
+                string commandLine;
+                if (shell.StartTimeUtc <= candidates.SinceUtc || !commandLines.TryGetValue(shell.ProcessId, out commandLine)) continue;
+                if (CommandFingerprint.HasCommand(commandLine)) continue;
+                return (commandLine == null ? "unreadable" : "unmarked") + "+" + (int)(nowUtc - candidates.SinceUtc).TotalSeconds + "s";
+            }
+            return null;
+        }
+
+        private bool AnyShellRuns(List<ProcessIdentity> shells, PermissionRequestRecord record, Dictionary<int, string> commandLines)
         {
             foreach (ProcessIdentity shell in shells)
             {
@@ -345,7 +366,7 @@ namespace AgentGlow.Sources.Claude
                 string commandLine;
                 if (!commandLines.TryGetValue(shell.ProcessId, out commandLine))
                 {
-                    commandLine = ProcessCommandLine.TryRead(shell.ProcessId);
+                    commandLine = shellProbe.CommandLine(shell.ProcessId);
                     commandLines[shell.ProcessId] = commandLine;
                 }
                 if (CommandFingerprint.ShellRuns(commandLine, record.CommandFingerprint)) return true;
@@ -485,7 +506,7 @@ namespace AgentGlow.Sources.Claude
             return type == "elicitation_dialog" ? GlowStatus.Question : GlowStatus.Idle;
         }
 
-        private static string NotificationType(HookEvent hookEvent)
+        public static string NotificationType(HookEvent hookEvent)
         {
             return hookEvent.NotificationType ?? GuessNotificationType(hookEvent.Message);
         }

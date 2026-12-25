@@ -1,0 +1,4 @@
+{"about": "AgentGlow перезапущен посреди хода"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 10, "expect": "Working", "restart": true}
+{"after": 20, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}

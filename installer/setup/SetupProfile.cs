@@ -135,11 +135,7 @@ namespace AgentGlow
         public static void AfterExtract(InstallRequest request, Action<int, string> report, List<string> notes)
         {
             report(80, "Настройки…");
-            AppSettings settings = pendingSettings;
-            settings.EnabledSources = EnabledSources(request);
-            string saveProblem = settings.Save();
-            if (saveProblem != null) throw new InvalidOperationException("Не удалось записать настройки в " + AppSettings.FilePath + ": " + saveProblem.TrimEnd('.') + ".");
-            SetupLog.Append("sources: " + string.Join(",", settings.EnabledSources.ToArray()));
+            SaveSettings(request);
             if (OpenRgbService.IsInstalled())
             {
                 report(82, "Задача перезапуска OpenRGB…");
@@ -154,10 +150,23 @@ namespace AgentGlow
                 SetupLog.Append("openrgb restart task without service: " + (problem ?? "absent or removed"));
             }
             report(85, "Интеграции…");
+            ApplyIntegrations(request, notes);
+        }
+
+        public static void SaveSettings(InstallRequest request)
+        {
+            pendingSettings.EnabledSources = EnabledSources(request);
+            string saveProblem = pendingSettings.Save();
+            if (saveProblem != null) throw new InvalidOperationException("Не удалось записать настройки в " + AppSettings.FilePath + ": " + saveProblem.TrimEnd('.') + ".");
+            SetupLog.Append("sources: " + string.Join(",", pendingSettings.EnabledSources.ToArray()));
+        }
+
+        public static void ApplyIntegrations(InstallRequest request, List<string> notes)
+        {
             foreach (SourceCatalog.Entry entry in SourceCatalog.All)
             {
                 if (entry.Integration == null) continue;
-                ApplyIntegration(entry, request.Has(SourceKeyPrefix + entry.Id), settings.EventPort, notes);
+                ApplyIntegration(entry, request.Has(SourceKeyPrefix + entry.Id), pendingSettings.EventPort, notes);
             }
         }
 

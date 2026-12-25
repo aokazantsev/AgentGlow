@@ -1,0 +1,6 @@
+{"about": "ход закончен, фоновая задача работает и будит тред"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop", "background_tasks": [0]}, "expect": "Working"}
+{"after": 3600, "expect": "Working"}
+{"after": 1, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "<task-notification>"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}

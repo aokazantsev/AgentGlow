@@ -1,0 +1,7 @@
+{"about": "разрешение на PowerShell: чужая оболочка при работающем субагенте его не снимает"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 1, "event": {"session_id": "11111111", "hook_event_name": "PostToolUse", "tool_name": "Read", "agent_id": "22222222"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "PermissionRequest", "tool_name": "PowerShell", "tool_input": {"call": "p1"}}, "expect": "Working"}
+{"after": 6, "event": {"session_id": "11111111", "hook_event_name": "Notification", "notification_type": "permission_prompt"}, "expect": "Permission"}
+{"after": 5, "expect": "Permission", "shell": "powershell.exe -File other.ps1"}
+{"after": 30, "event": {"session_id": "11111111", "hook_event_name": "PostToolUse", "tool_name": "PowerShell", "tool_input": {"call": "p1"}}, "expect": "Working"}

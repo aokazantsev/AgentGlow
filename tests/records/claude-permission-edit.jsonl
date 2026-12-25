@@ -1,0 +1,6 @@
+{"about": "разрешение на правку файла снимает её итог"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "PermissionRequest", "tool_name": "Edit", "tool_input": {"call": "e1"}}, "expect": "Working"}
+{"after": 6, "event": {"session_id": "11111111", "hook_event_name": "Notification", "notification_type": "permission_prompt"}, "expect": "Permission"}
+{"after": 30, "event": {"session_id": "11111111", "hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"call": "e1"}}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}

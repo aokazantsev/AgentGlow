@@ -14,5 +14,6 @@ namespace AgentGlow.Sources.Claude
         public int BackgroundTaskCount;
         public bool AwaitsUserReply;
         public bool IsAutomaticWake;
+        public string PromptForm;
     }
 }

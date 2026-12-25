@@ -12,6 +12,8 @@ namespace AgentGlow.Sources.Generic
 
         private readonly Dictionary<string, GenericSession> sessions = new Dictionary<string, GenericSession>();
         private string lastEventLabel = "";
+        private string lastThreadKey;
+        private Dictionary<string, object> lastEventRecord;
 
         public string Id
         {
@@ -53,6 +55,16 @@ namespace AgentGlow.Sources.Generic
             get { return null; }
         }
 
+        public string LastThreadKey
+        {
+            get { return lastThreadKey; }
+        }
+
+        public Dictionary<string, object> LastEventRecord
+        {
+            get { return lastEventRecord; }
+        }
+
         public DateTime LatestEventUtc
         {
             get
@@ -91,6 +103,8 @@ namespace AgentGlow.Sources.Generic
         {
             GenericEvent parsed = GenericEvent.Parse(request.Body);
             lastEventLabel = "unparsed";
+            lastThreadKey = null;
+            lastEventRecord = null;
             if (parsed == null)
             {
                 AppLog.Append(LogPrefix + "unparsed event, " + request.Body.Length + " chars");
@@ -98,6 +112,8 @@ namespace AgentGlow.Sources.Generic
             }
             lastEventLabel = parsed.App + " " + parsed.Status;
             string key = parsed.App + "/" + parsed.Session;
+            lastThreadKey = key;
+            lastEventRecord = Record(parsed);
             if (parsed.Status == GenericEvent.Ended)
             {
                 bool removed = sessions.Remove(key);
@@ -146,6 +162,7 @@ namespace AgentGlow.Sources.Generic
                 thread.IdTail = Tail(session.Id);
                 thread.Key = session.App + "/" + session.Id;
                 thread.Status = session.Status;
+                thread.Detail = "work=" + session.Status;
                 threads.Add(thread);
             }
             return threads;
@@ -212,6 +229,16 @@ namespace AgentGlow.Sources.Generic
 
         public void Save()
         {
+        }
+
+        private static Dictionary<string, object> Record(GenericEvent parsed)
+        {
+            var record = new Dictionary<string, object>();
+            record["app"] = parsed.App;
+            record["session"] = parsed.Session;
+            record["status"] = parsed.Status;
+            if (parsed.ProcessId > 0) record["pid"] = parsed.ProcessId;
+            return record;
         }
 
         private GlowStatus TopStatus()

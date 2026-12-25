@@ -17,11 +17,16 @@ namespace AgentGlow.Sources.Claude
         {
             "<task-notification>",
             "<agent-message ",
+            "<cross-session-message ",
+            "<scheduled-task ",
             "<side-sessions-event>",
             "<ci-monitor-event>"
         };
         private const string ReminderStart = "<system-reminder>";
         private const string ReminderEnd = "</system-reminder>";
+        private const string PlainPromptForm = "text";
+        private static readonly Regex ServiceTag = new Regex(@"\G<[a-z]+(?:-[a-z]+)+[ >]");
+        private const int MaxServiceTagLength = 40;
 
         public static HookEvent Parse(string json)
         {
@@ -38,7 +43,13 @@ namespace AgentGlow.Sources.Claude
             hookEvent.CallKey = CallKey(root, hookEvent);
             hookEvent.ShellCommand = ShellCommand(root, hookEvent);
             hookEvent.AwaitsUserReply = AwaitsUserReply(root, hookEvent);
-            hookEvent.IsAutomaticWake = hookEvent.EventName == "UserPromptSubmit" && IsAutomaticPrompt(Field(root, json, "prompt"));
+            if (hookEvent.EventName == "UserPromptSubmit")
+            {
+                string prompt = Field(root, json, "prompt") ?? "";
+                int start = AutomaticPrefixPosition(prompt);
+                hookEvent.IsAutomaticWake = start >= 0;
+                hookEvent.PromptForm = PromptForm(prompt, start >= 0 ? start : AfterReminders(prompt));
+            }
             if (string.IsNullOrEmpty(hookEvent.SessionId) || string.IsNullOrEmpty(hookEvent.EventName)) return null;
             if (!IsPlain(hookEvent.SessionId, MaxIdLength) || !IsPlain(hookEvent.EventName, MaxNameLength)) return null;
             if (hookEvent.AgentId != null && !IsPlain(hookEvent.AgentId, MaxIdLength)) return null;
@@ -85,20 +96,43 @@ namespace AgentGlow.Sources.Claude
             return input.TryGetValue("ask", out ask) && !string.IsNullOrWhiteSpace(ask as string);
         }
 
-        private static bool IsAutomaticPrompt(string prompt)
+        private static string PromptForm(string prompt, int start)
         {
-            if (prompt == null) return false;
-            if (StartsWithAutomaticPrefix(prompt, 0)) return true;
-            if (!prompt.StartsWith(ReminderStart, StringComparison.Ordinal)) return false;
+            Match tag = ServiceTag.Match(prompt, start);
+            string form = tag.Success && tag.Length <= MaxServiceTagLength ? tag.Value : PlainPromptForm;
+            return start == 0 ? form : ReminderStart + ReminderEnd + form;
+        }
+
+        private static int AfterReminders(string prompt)
+        {
+            int position = 0;
+            while (string.CompareOrdinal(prompt, position, ReminderStart, 0, ReminderStart.Length) == 0)
+            {
+                int end = prompt.IndexOf(ReminderEnd, position, StringComparison.Ordinal);
+                if (end < 0) return position;
+                position = SkipWhiteSpace(prompt, end + ReminderEnd.Length);
+            }
+            return position;
+        }
+
+        private static int SkipWhiteSpace(string text, int position)
+        {
+            while (position < text.Length && char.IsWhiteSpace(text[position])) position++;
+            return position;
+        }
+
+        private static int AutomaticPrefixPosition(string prompt)
+        {
+            if (StartsWithAutomaticPrefix(prompt, 0)) return 0;
+            if (!prompt.StartsWith(ReminderStart, StringComparison.Ordinal)) return -1;
             int end = prompt.IndexOf(ReminderEnd, StringComparison.Ordinal);
             while (end >= 0)
             {
-                int position = end + ReminderEnd.Length;
-                while (position < prompt.Length && char.IsWhiteSpace(prompt[position])) position++;
-                if (StartsWithAutomaticPrefix(prompt, position)) return true;
+                int position = SkipWhiteSpace(prompt, end + ReminderEnd.Length);
+                if (StartsWithAutomaticPrefix(prompt, position)) return position;
                 end = prompt.IndexOf(ReminderEnd, position, StringComparison.Ordinal);
             }
-            return false;
+            return -1;
         }
 
         private static bool StartsWithAutomaticPrefix(string prompt, int start)

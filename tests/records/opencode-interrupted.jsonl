@@ -1,0 +1,4 @@
+{"about": "прерывание, пока ждали разрешения"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "permission.asked", "sessionId": "root0001", "requestId": "req00001"}, "expect": "Permission"}
+{"after": 5, "event": {"kind": "interrupted", "sessionId": "root0001"}, "expect": "Done"}

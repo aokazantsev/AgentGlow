@@ -1,0 +1,7 @@
+{"about": "ход, минута и таймаут после него"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "PostToolUse", "tool_name": "Read", "tool_input": {"call": "a1"}}, "expect": "Working"}
+{"after": 9, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}
+{"after": 59, "expect": "Done"}
+{"after": 1, "expect": "DoneIdle"}
+{"after": 7200, "expect": "Idle"}

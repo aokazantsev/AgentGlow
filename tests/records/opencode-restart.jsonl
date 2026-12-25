@@ -1,0 +1,5 @@
+{"about": "AgentGlow перезапущен посреди хода"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 10, "expect": "Working", "restart": true}
+{"after": 5, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Done"}

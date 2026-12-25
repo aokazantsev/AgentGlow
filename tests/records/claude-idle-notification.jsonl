@@ -1,0 +1,4 @@
+{"about": "напоминание об ожидании после хода"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 9, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}
+{"after": 20, "event": {"session_id": "11111111", "hook_event_name": "Notification", "notification_type": "idle_prompt"}, "expect": "DoneIdle"}

@@ -179,9 +179,15 @@ def asks_user(tool_input):
     return "Question/ask" if isinstance(ask, str) and ask.strip() != "" else False
 
 
+def origin_of(record):
+    origin = record.get("origin")
+    return origin.get("kind") if isinstance(origin, dict) else origin
+
+
 def load_transcript(path, since):
     events = []
     questions = {}
+    latest = since
     with open(path, encoding="utf-8", errors="replace") as handle:
         for number, line in enumerate(handle, 1):
             try:
@@ -192,10 +198,16 @@ def load_transcript(path, since):
                 continue
             when = utc(record["timestamp"])
             kind = record.get("type")
+            if kind != "attachment":
+                latest = max(when, latest)
             if kind == "system":
                 subtype = record.get("subtype")
                 if subtype in ("stop_hook_summary", "api_error"):
                     events.append((when, subtype, None, number))
+            elif kind == "attachment":
+                attachment = record.get("attachment") or {}
+                if attachment.get("type") == "queued_command" and origin_of(attachment) == "human":
+                    events.append((max(when, latest), "queued_prompt", None, number))
             elif kind == "assistant":
                 if record.get("isApiErrorMessage"):
                     events.append((when, "api_error", None, number))
@@ -214,8 +226,7 @@ def load_transcript(path, since):
                             start, start_line = questions.pop(part["tool_use_id"])
                             events.append((start, "ask_question", when, start_line))
                     continue
-                origin = record.get("origin")
-                origin_kind = origin.get("kind") if isinstance(origin, dict) else origin
+                origin_kind = origin_of(record)
                 text = text_of(content).lstrip()
                 if text.startswith("[Request interrupted by user"):
                     events.append((when, "interrupt", None, number))
@@ -275,6 +286,8 @@ def reconcile_session(report, actual, key, project, path, events):
             if value == "human":
                 awaiting = False
             check_prompt(report, actual, key, project, when, value, where)
+        elif kind == "queued_prompt":
+            awaiting = False
         elif kind == "stop_hook_summary":
             check_turn_end(report, actual, key, project, when, awaiting, where)
         elif kind == "ask_question":
@@ -350,17 +363,20 @@ def check_question(report, actual, key, project, start, end, where):
     if not actual.known(key, start - EARLY, probe):
         report.skip(name, title)
         return
-    status = actual.status_at(key, probe)
-    if status in ATTENTION:
+    statuses = actual.statuses_between(key, start, end)
+    if any(status in ATTENTION for status in statuses):
         report.ok(name, title)
     else:
-        report.bad(name, title, (start, key, project, "Question", status, where))
+        report.bad(name, title, (start, key, project, "Question", statuses[-1], where))
 
 
 def check_errors(report, actual, api_errors):
     name, title = "E", "«Ошибка»: есть ошибка API в транскрипте"
     for when, key, cause in actual.errors:
-        near = [moment for moment in api_errors.get(key, []) if -SETTLE <= when - moment <= dt.timedelta(minutes=15)]
+        if key not in api_errors:
+            report.skip(name, title)
+            continue
+        near = [moment for moment in api_errors[key] if -SETTLE <= when - moment <= dt.timedelta(minutes=15)]
         if near:
             report.ok(name, title)
         else:

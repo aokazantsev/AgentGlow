@@ -1,0 +1,7 @@
+{"about": "разрешения ждёт субагент"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 1, "event": {"kind": "busy", "sessionId": "child001", "parentId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "permission.asked", "sessionId": "child001", "requestId": "req00001", "parentId": "root0001"}, "expect": "Permission"}
+{"after": 9, "event": {"kind": "permission.replied", "sessionId": "child001", "requestId": "req00001", "parentId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "idle", "sessionId": "child001", "parentId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Done"}

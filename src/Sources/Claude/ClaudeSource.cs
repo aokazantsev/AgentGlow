@@ -8,10 +8,22 @@ namespace AgentGlow.Sources.Claude
         private const string LogPrefix = "claude: ";
         private const int PendingPermissionLivenessIntervalMs = 1000;
 
-        private readonly SessionTracker tracker = new SessionTracker();
+        private readonly SessionTracker tracker;
         private readonly IIntegration integration = new ClaudeIntegration();
         private string lastEventLabel = "";
         private string lastTurnKey;
+        private string lastThreadKey;
+        private Dictionary<string, object> lastEventRecord;
+
+        public ClaudeSource()
+            : this(new ProcessShellProbe())
+        {
+        }
+
+        public ClaudeSource(IShellProbe shellProbe)
+        {
+            tracker = new SessionTracker(shellProbe);
+        }
 
         public string Id
         {
@@ -58,6 +70,16 @@ namespace AgentGlow.Sources.Claude
             get { return lastTurnKey; }
         }
 
+        public string LastThreadKey
+        {
+            get { return lastThreadKey; }
+        }
+
+        public Dictionary<string, object> LastEventRecord
+        {
+            get { return lastEventRecord; }
+        }
+
         public bool NeedsLivenessTimer
         {
             get { return tracker.HasTrackedProcesses; }
@@ -78,6 +100,8 @@ namespace AgentGlow.Sources.Claude
             HookEvent hookEvent = HookEventParser.Parse(request.Body);
             lastEventLabel = "unparsed";
             lastTurnKey = null;
+            lastThreadKey = null;
+            lastEventRecord = null;
             if (hookEvent == null)
             {
                 AppLog.Append(LogPrefix + "unparsed event, " + request.Body.Length + " chars");
@@ -85,6 +109,8 @@ namespace AgentGlow.Sources.Claude
             }
             var process = request.Context as ProcessIdentity;
             bool changed = tracker.Apply(hookEvent, process, nowUtc);
+            lastThreadKey = ShortId(hookEvent.SessionId);
+            lastEventRecord = HookEventRecord.Of(hookEvent);
             lastEventLabel = hookEvent.EventName + " " + (hookEvent.IsAutomaticWake ? "wake" : hookEvent.NotificationType ?? hookEvent.ToolName ?? "")
                 + (hookEvent.EventName == "Stop" ? "bg=" + hookEvent.BackgroundTaskCount : "");
             if (IsTurnBoundary(hookEvent.EventName)) lastTurnKey = ShortId(hookEvent.SessionId);
@@ -109,6 +135,7 @@ namespace AgentGlow.Sources.Claude
                 thread.IdTail = Tail(pair.Key);
                 thread.Key = ShortId(pair.Key);
                 thread.Status = pair.Value.Status;
+                thread.Detail = pair.Value.Detail;
                 threads.Add(thread);
             }
             return threads;
@@ -166,7 +193,7 @@ namespace AgentGlow.Sources.Claude
             return eventName == "UserPromptSubmit" || eventName == "Stop" || eventName == "StopFailure";
         }
 
-        private static string ShortId(string value)
+        public static string ShortId(string value)
         {
             return value.Length > 8 ? value.Substring(0, 8) : value;
         }

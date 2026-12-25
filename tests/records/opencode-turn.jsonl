@@ -1,0 +1,6 @@
+{"about": "ход, минута и таймаут после него"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5400, "expect": "Working"}
+{"after": 5, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Done"}
+{"after": 60, "expect": "DoneIdle"}
+{"after": 7200, "expect": "Idle"}

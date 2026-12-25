@@ -9,6 +9,10 @@ log.txt
 log.old.txt
 status-history.txt
 status-history.old.txt
+events.jsonl
+events.old.jsonl
+snapshots/
+tests/obj/
 installer/obj/
 dist/
 __pycache__/

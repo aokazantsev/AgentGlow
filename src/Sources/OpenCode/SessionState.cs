@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace AgentGlow.Sources.OpenCode
 {
@@ -28,6 +29,23 @@ namespace AgentGlow.Sources.OpenCode
                     if (attention.Status > status) status = attention.Status;
                 }
                 return status;
+            }
+        }
+
+        public string Detail
+        {
+            get
+            {
+                var detail = new StringBuilder("work=" + WorkStatus);
+                if (TurnOpen) detail.Append(" turn");
+                if (RunningChildren.Count > 0) detail.Append(" children=").Append(RunningChildren.Count);
+                if (Retrying.Count > 0) detail.Append(" retrying=").Append(Retrying.Count);
+                if (CrashedProcessId != 0) detail.Append(" crashed");
+                foreach (PendingAttention attention in Pending.Values)
+                {
+                    detail.Append(attention.Status == GlowStatus.Permission ? " permission" : " question");
+                }
+                return detail.ToString();
             }
         }
     }

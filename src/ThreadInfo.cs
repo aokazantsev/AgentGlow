@@ -7,6 +7,7 @@ namespace AgentGlow
         public string IdTail;
         public string Key;
         public GlowStatus Status;
+        public string Detail;
 
         public string Label
         {

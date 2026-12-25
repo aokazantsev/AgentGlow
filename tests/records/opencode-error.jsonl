@@ -1,0 +1,7 @@
+{"about": "ошибка хода и следующий запрос"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 1, "event": {"kind": "error", "sessionId": "root0001", "errorName": "provider.no-route"}, "expect": "Error"}
+{"after": 1, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Error"}
+{"after": 3600, "expect": "Error"}
+{"after": 5, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Done"}

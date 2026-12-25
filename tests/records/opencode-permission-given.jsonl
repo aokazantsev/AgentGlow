@@ -1,0 +1,7 @@
+{"about": "разрешение дано, команда идёт долго"}
+{"after": 0, "event": {"kind": "busy", "sessionId": "root0001"}, "expect": "Working"}
+{"after": 5, "event": {"kind": "permission.asked", "sessionId": "root0001", "requestId": "req00001"}, "expect": "Permission"}
+{"after": 60, "expect": "Permission"}
+{"after": 1, "event": {"kind": "permission.replied", "sessionId": "root0001", "requestId": "req00001"}, "expect": "Working"}
+{"after": 300, "expect": "Working"}
+{"after": 1, "event": {"kind": "idle", "sessionId": "root0001"}, "expect": "Done"}

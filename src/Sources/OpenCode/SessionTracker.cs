@@ -269,7 +269,7 @@ namespace AgentGlow.Sources.OpenCode
             return removed;
         }
 
-        private string RootOf(string sessionId)
+        public string RootOf(string sessionId)
         {
             string current = sessionId;
             for (int depth = 0; depth < MaxParentDepth; depth++)
