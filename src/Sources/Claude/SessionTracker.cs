@@ -83,10 +83,11 @@ namespace AgentGlow.Sources.Claude
             if (!string.IsNullOrEmpty(hookEvent.Cwd)) session.Project = ProjectName(hookEvent.Cwd);
             if (process != null) session.Process = process;
             if (hookEvent.EventName == "Stop") session.BackgroundTaskCount = hookEvent.BackgroundTaskCount;
+            if (hookEvent.EventName == "Stop" || hookEvent.EventName == "Interrupt") session.BackgroundTaskCountIsStale = hookEvent.EventName == "Interrupt";
             string before = Signature(session);
             ApplyAttention(session, hookEvent, nowUtc);
             TrackActivity(session, hookEvent);
-            GlowStatus next = NextWorkStatus(session.WorkStatus, hookEvent);
+            GlowStatus next = hookEvent.EventName == "Interrupt" ? InterruptedWorkStatus(session) : NextWorkStatus(session.WorkStatus, hookEvent);
             if (next != session.WorkStatus)
             {
                 session.WorkStatus = next;
@@ -117,6 +118,10 @@ namespace AgentGlow.Sources.Claude
                 case "Stop":
                     if (hookEvent.BackgroundTaskCount > 0) ForgetActor(session, MainThread);
                     else ClearAttention(session);
+                    if (session.AwaitsReply) AskForReply(session, nowUtc);
+                    break;
+                case "Interrupt":
+                    ClearAttention(session);
                     if (session.AwaitsReply) AskForReply(session, nowUtc);
                     break;
                 case "PermissionRequest":
@@ -445,7 +450,7 @@ namespace AgentGlow.Sources.Claude
                     continue;
                 }
                 bool workingStale = session.WorkStatus == GlowStatus.Working
-                    && session.BackgroundTaskCount == 0
+                    && (session.BackgroundTaskCount == 0 || session.BackgroundTaskCountIsStale)
                     && session.Pending.Count == 0
                     && IsOlder(session.LastEventUtc, nowUtc, workingTimeoutMinutes);
                 bool doneStale = (session.WorkStatus == GlowStatus.Done || session.WorkStatus == GlowStatus.DoneIdle)
@@ -472,6 +477,11 @@ namespace AgentGlow.Sources.Claude
                 sessions.Remove(id);
             }
             return changed || expired.Count > 0;
+        }
+
+        private static GlowStatus InterruptedWorkStatus(SessionState session)
+        {
+            return session.WorkStatus == GlowStatus.Working && session.BackgroundTaskCount == 0 ? GlowStatus.Done : session.WorkStatus;
         }
 
         private static GlowStatus NextWorkStatus(GlowStatus current, HookEvent hookEvent)

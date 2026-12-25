@@ -21,6 +21,7 @@ namespace AgentGlow.Sources.Claude
             if (hookEvent.ToolName != null) record["tool_name"] = hookEvent.ToolName;
             if (hookEvent.CallKey != null) record["tool_input"] = ToolInput(hookEvent);
             if (hookEvent.BackgroundTaskCount > 0) record["background_tasks"] = new int[Math.Min(hookEvent.BackgroundTaskCount, MaxBackgroundTasks)];
+            if (hookEvent.InterruptReason != null) record["reason"] = hookEvent.InterruptReason;
             if (hookEvent.PromptForm != null) record["prompt"] = hookEvent.PromptForm;
             return record;
         }

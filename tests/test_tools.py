@@ -1,4 +1,6 @@
+import contextlib
 import datetime as dt
+import io
 import json
 import os
 import sys
@@ -61,6 +63,9 @@ class SummaryTest(unittest.TestCase):
 
     def test_permission_closed_by_turn_end(self):
         self.assertEqual(["wrong"], kinds(entry(0, "claude Stop bg=0", "", ("Permission", "Done", 30))))
+
+    def test_permission_closed_by_interrupt(self):
+        self.assertEqual([], kinds(entry(0, "claude Interrupt permission_denied", "", ("Permission", "Done", 30))))
 
     def test_blink(self):
         self.assertEqual(["blink"], kinds(entry(0, "opencode busy", None, ("Done", "Working", 0.2))))
@@ -156,12 +161,109 @@ class TranscriptTest(unittest.TestCase):
             {"type": "attachment", "timestamp": at(2).isoformat(), "attachment": queued},
             {"type": "attachment", "timestamp": at(6).isoformat(), "attachment": {"type": "queued_command", "origin": {"kind": "peer"}}}))
 
+    def test_interrupt_knows_the_version_of_claude(self):
+        record = {"type": "user", "timestamp": at(0).isoformat(), "version": "2.1.355", "message": {"content": [{"type": "text", "text": "[Request interrupted by user]"}]}}
+        self.assertEqual([("interrupt", "2.1.355")], self.events(record))
+
     def test_error_without_transcript_has_no_data(self):
         actual = reconcile.Actual()
         actual.errors = [(at(0), "known", "x"), (at(0), "absent", "x")]
         report = reconcile.Report()
         reconcile.check_errors(report, actual, {"known": [at(-1)]})
         self.assertEqual((1, 1, 0), (report.checks["E"]["ok"], report.checks["E"]["skipped"], len(report.checks["E"]["bad"])))
+
+
+class ReportTest(unittest.TestCase):
+    def report(self, timeouts):
+        actual = reconcile.Actual()
+        actual.timeouts = [(at(number), "t" + str(number), "Idle") for number in range(timeouts)]
+        report = reconcile.Report()
+        reconcile.check_timeouts(report, actual)
+        return report, actual
+
+    def test_all_differences_go_to_the_file(self):
+        report, actual = self.report(reconcile.MAX_EXAMPLES + 5)
+        self.assertEqual(reconcile.MAX_EXAMPLES + 5, reconcile.render(report, at(0), actual, 1, None).count("| housekeeping |"))
+        self.assertNotIn("Показаны последние", reconcile.render(report, at(0), actual, 1, None))
+        self.assertEqual(reconcile.MAX_EXAMPLES, reconcile.render(report, at(0), actual, 1, reconcile.MAX_EXAMPLES).count("| housekeeping |"))
+        self.assertIn("Показаны последние", reconcile.render(report, at(0), actual, 1, reconcile.MAX_EXAMPLES))
+
+    def test_file_and_screen_use_their_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rows = []
+            for number in range(reconcile.MAX_EXAMPLES + 5):
+                moment = (dt.datetime.now(reconcile.LOCAL) - dt.timedelta(minutes=60 - number)).isoformat()
+                rows.append("\t".join((moment, "thread", "t" + str(number), "Working", "Idle", "housekeeping")))
+            with open(os.path.join(directory, "status-history.txt"), "w", encoding="utf-8") as handle:
+                handle.write("\n".join(rows))
+            out = os.path.join(directory, "report.md")
+            reconcile.main(["--data", directory, "--projects", directory, "--out", out])
+            with open(out, encoding="utf-8") as handle:
+                self.assertEqual(reconcile.MAX_EXAMPLES + 5, handle.read().count("| housekeeping |"))
+            screen = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+            with contextlib.redirect_stdout(screen):
+                reconcile.main(["--data", directory, "--projects", directory])
+            screen.flush()
+            self.assertEqual(reconcile.MAX_EXAMPLES, screen.buffer.getvalue().decode("utf-8").count("| housekeeping |"))
+
+    def test_checks_without_differences_are_listed(self):
+        report, actual = self.report(0)
+        self.assertIn("| W. «Работаю» снят таймаутом (пропущен конец хода) | 0 | 0 | 0 | 0 |  |", reconcile.render(report, at(0), actual, 1, None))
+
+
+class InterruptTest(unittest.TestCase):
+    def check(self, status, *causes, awaiting=False, version="3.16", claude="2.1.335", before="claude Stop bg=0"):
+        actual = reconcile.Actual()
+        actual.events["k"].append((at(-95), "claude Stop bg=1"))
+        actual.history_start = at(-100)
+        actual.versions = [(at(-100), version)]
+        actual.events["k"].append((at(-90), before))
+        actual.add("k", at(-50), "Working", "claude UserPromptSubmit ")
+        actual.events["k"].append((at(90), "claude Stop bg=1"))
+        for cause in causes:
+            actual.events["k"].append((at(0), cause))
+        actual.add("k", at(0), status, causes[0] if causes else "liveness")
+        actual.finish()
+        report = reconcile.Report()
+        reconcile.check_interrupt(report, actual, "k", "p", at(0), claude, awaiting, "f:1")
+        entry = report.checks["I"]
+        return entry["ok"] - sum(entry["notes"].values()), dict(entry["notes"]), [row[4] for row in entry["bad"]]
+
+    def test_interrupt_closes_the_turn(self):
+        self.assertEqual((1, {}, []), self.check("Done", "claude Interrupt stop"))
+        self.assertEqual((1, {}, []), self.check("Question", "claude Interrupt stop", awaiting="Question/ask"))
+
+    def test_wrong_status_after_the_interrupt(self):
+        self.assertEqual((0, {}, ["Permission"]), self.check("Permission", "claude Interrupt permission_denied"))
+        self.assertEqual((0, {}, ["Question"]), self.check("Question", "claude Interrupt stop"))
+        self.assertEqual((0, {}, ["Done"]), self.check("Done", "claude Interrupt stop", awaiting="Question/ask"))
+
+    def test_background_tasks_keep_working(self):
+        self.assertEqual((0, {"фоновые задачи": 1}, []), self.check("Working", "claude Interrupt stop", before="claude Stop bg=2"))
+        self.assertEqual((0, {}, ["Working"]), self.check("Working", "claude Interrupt stop"))
+
+    def test_claude_without_the_hook_is_only_noted(self):
+        self.assertEqual((0, {"Claude Code без хука": 1}, []), self.check("Working", claude="2.1.109"))
+        self.assertEqual((0, {}, ["Interrupt не пришёл"]), self.check("Working", claude=None))
+
+    def test_lost_interrupt(self):
+        self.assertEqual((0, {}, ["Interrupt не пришёл"]), self.check("Working"))
+        self.assertEqual((0, {"тред закрыт": 1}, []), self.check("gone"))
+        self.assertEqual((0, {"сразу новый запрос": 1}, []), self.check("Working", "claude UserPromptSubmit "))
+
+    def test_versions_without_the_hook_are_only_noted(self):
+        self.assertEqual((0, {"до 3.16: Working": 1}, []), self.check("Working", version="3.15"))
+        self.assertEqual((0, {"до 3.16: Working": 1}, []), self.check("Working", version="3.9"))
+
+    def test_versions_are_read_from_the_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with open(os.path.join(directory, "status-history.txt"), "w", encoding="utf-8") as handle:
+                for seconds, version in ((0, "3.9"), (10, "3.16")):
+                    handle.write("\t".join((at(seconds).isoformat(), "mark", "", "", "", "start " + version)) + "\n")
+            actual = reconcile.load_actual(directory, at(-10))
+        self.assertEqual((0, 0), actual.version_at(at(-1)))
+        self.assertEqual((3, 9), actual.version_at(at(1)))
+        self.assertEqual((3, 16), actual.version_at(at(11)))
 
 
 if __name__ == "__main__":

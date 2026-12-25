@@ -12,6 +12,7 @@ namespace AgentGlow.Sources.Claude
         public DateTime LastEventUtc;
         public DateTime StatusSinceUtc;
         public int BackgroundTaskCount;
+        public bool BackgroundTaskCountIsStale;
         public bool WaitsForBackgroundTasks;
         public bool AwaitsReply;
         public string LastAgentId;

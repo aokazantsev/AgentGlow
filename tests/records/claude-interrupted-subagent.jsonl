@@ -1,0 +1,5 @@
+{"about": "отклонено разрешение субагента, ход остановлен"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 9, "event": {"session_id": "11111111", "hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": {"command": "c1"}, "agent_id": "a1"}, "expect": "Working"}
+{"after": 6, "event": {"session_id": "11111111", "hook_event_name": "Notification", "notification_type": "permission_prompt"}, "expect": "Permission"}
+{"after": 8, "event": {"session_id": "11111111", "hook_event_name": "Interrupt", "reason": "permission_denied"}, "expect": "Done"}

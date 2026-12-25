@@ -111,7 +111,7 @@ namespace AgentGlow.Sources.Claude
             bool changed = tracker.Apply(hookEvent, process, nowUtc);
             lastThreadKey = ShortId(hookEvent.SessionId);
             lastEventRecord = HookEventRecord.Of(hookEvent);
-            lastEventLabel = hookEvent.EventName + " " + (hookEvent.IsAutomaticWake ? "wake" : hookEvent.NotificationType ?? hookEvent.ToolName ?? "")
+            lastEventLabel = hookEvent.EventName + " " + (hookEvent.IsAutomaticWake ? "wake" : hookEvent.NotificationType ?? hookEvent.InterruptReason ?? hookEvent.ToolName ?? "")
                 + (hookEvent.EventName == "Stop" ? "bg=" + hookEvent.BackgroundTaskCount : "");
             if (IsTurnBoundary(hookEvent.EventName)) lastTurnKey = ShortId(hookEvent.SessionId);
             AppLog.Append(LogPrefix + lastEventLabel
@@ -190,7 +190,7 @@ namespace AgentGlow.Sources.Claude
 
         private static bool IsTurnBoundary(string eventName)
         {
-            return eventName == "UserPromptSubmit" || eventName == "Stop" || eventName == "StopFailure";
+            return eventName == "UserPromptSubmit" || eventName == "Stop" || eventName == "StopFailure" || eventName == "Interrupt";
         }
 
         public static string ShortId(string value)

@@ -74,7 +74,7 @@ def suspicious_changes(line):
             yield "timeout", thread, status, held
         elif held > SHOWN_LIMITS.get(status, float("inf")) and (status != "Working" or change["to"] == "gone"):
             yield "long", thread, status, held
-        if status == "Permission" and change["to"] == "Done":
+        if status == "Permission" and change["to"] == "Done" and not cause.startswith("claude Interrupt "):
             yield "wrong", thread, status, held
         if 0 < held < BLINK_SECONDS and status not in ("none", "Idle", "Working"):
             yield "blink", thread, status, held

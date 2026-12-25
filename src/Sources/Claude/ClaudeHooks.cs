@@ -26,6 +26,7 @@ namespace AgentGlow.Sources.Claude
             new[] { "Notification", null },
             new[] { "Stop", null },
             new[] { "StopFailure", null },
+            new[] { "Interrupt", null },
             new[] { "SessionStart", null },
             new[] { "SessionEnd", null }
         };

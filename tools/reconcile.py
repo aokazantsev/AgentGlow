@@ -17,23 +17,30 @@ BACKGROUND = re.compile(r"bg=[1-9]")
 SETTLE = dt.timedelta(seconds=5)
 EARLY = dt.timedelta(seconds=1)
 MAX_EXAMPLES = 25
+INTERRUPT_VERSION = (3, 16)
+CLAUDE_INTERRUPT_VERSION = (2, 1, 335)
+VERSION = re.compile(r"^start (\d+)\.(\d+)")
 LOCAL = dt.datetime.now().astimezone().tzinfo
 
 LOG_EVENT = re.compile(r"^(\S+ \S+)  claude: (\S+) (.*?)session=(\w{8}) .*session:(\w+) -> \w+")
 
 
-def parse_args():
+def parse_args(arguments=None):
     parser = argparse.ArgumentParser(description="Сверка статусов AgentGlow с транскриптами Claude Code")
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--data", default=os.path.join(os.environ.get("LOCALAPPDATA", ""), "AgentGlow"))
     config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
     parser.add_argument("--projects", default=os.path.join(config, "projects"))
     parser.add_argument("--out")
-    return parser.parse_args()
+    return parser.parse_args(arguments)
 
 
 def utc(text):
     return dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def version_parts(text):
+    return tuple(int(part) for part in re.findall(r"\d+", text))
 
 
 def read_lines(path):
@@ -51,6 +58,7 @@ class Actual:
         self.downtime = []
         self.errors = []
         self.timeouts = []
+        self.versions = []
         self.history_start = None
         self.log_start = None
 
@@ -70,13 +78,22 @@ class Actual:
         index = bisect.bisect_right([entry[0] for entry in entries], when) - 1
         return entries[index][1] if index >= 0 else None
 
-    def stop_near(self, key, start, end):
-        middle = start + (end - start) / 2
+    def version_at(self, when):
+        started = [version for moment, version in self.versions if moment <= when]
+        return version_parts(started[-1]) if started else (0, 0)
+
+    def had_background(self, key, when):
         stops = [entry for entry in self.timeline.get(key, []) + self.events.get(key, [])
-                 if start <= entry[0] <= end and entry[-1].startswith("claude Stop ")]
-        if not stops:
+                 if entry[0] < when and entry[-1].startswith("claude Stop ")]
+        return bool(stops) and bool(BACKGROUND.search(max(stops, key=lambda entry: entry[0])[-1]))
+
+    def event_near(self, key, start, end, prefix):
+        middle = start + (end - start) / 2
+        found = [entry for entry in self.timeline.get(key, []) + self.events.get(key, [])
+                 if start <= entry[0] <= end and entry[-1].startswith(prefix)]
+        if not found:
             return None
-        entry = min(stops, key=lambda item: abs(item[0] - middle))
+        entry = min(found, key=lambda item: abs(item[0] - middle))
         status = entry[1] if len(entry) == 3 else self.status_at(key, entry[0])
         return status, entry[-1]
 
@@ -118,6 +135,9 @@ def load_actual(data_dir, since):
     for when, (_, kind, key, before, after, cause) in history:
         if kind == "mark" and cause.startswith("start "):
             actual.downtime.append((last_seen or when, when))
+            version = VERSION.match(cause)
+            if version:
+                actual.versions.append((when, version.group(1) + "." + version.group(2)))
         last_seen = when
         parked = kind == "mark" and cause.startswith("parked:")
         if kind == "mark":
@@ -229,7 +249,7 @@ def load_transcript(path, since):
                 origin_kind = origin_of(record)
                 text = text_of(content).lstrip()
                 if text.startswith("[Request interrupted by user"):
-                    events.append((when, "interrupt", None, number))
+                    events.append((when, "interrupt", record.get("version"), number))
                 elif text.startswith(AUTO_RESUME):
                     events.append((when, "api_error", None, number))
                 elif origin_kind == "human":
@@ -293,11 +313,7 @@ def reconcile_session(report, actual, key, project, path, events):
         elif kind == "ask_question":
             check_question(report, actual, key, project, when, value, where)
         elif kind == "interrupt":
-            probe = when + dt.timedelta(minutes=1)
-            if actual.known(key, when - EARLY, probe):
-                report.note("I", "Прерывание (Esc): статус через минуту", str(actual.status_at(key, probe)))
-            else:
-                report.skip("I", "Прерывание (Esc): статус через минуту")
+            check_interrupt(report, actual, key, project, when, value, awaiting, where)
 
 
 def check_turn_end(report, actual, key, project, when, awaiting, where):
@@ -306,7 +322,7 @@ def check_turn_end(report, actual, key, project, when, awaiting, where):
         report.skip(name, title)
         return
     expected = awaiting or "Done"
-    stop = actual.stop_near(key, when - SETTLE, when + SETTLE)
+    stop = actual.event_near(key, when - SETTLE, when + SETTLE, "claude Stop ")
     if stop is None:
         report.bad(name, title, (when, key, project, expected, "Stop не пришёл", where))
         return
@@ -321,6 +337,38 @@ def check_turn_end(report, actual, key, project, when, awaiting, where):
         report.note(name, title, "фоновые задачи")
     elif not awaiting and status in ATTENTION and status != "Question":
         report.note(name, title, "агент держит " + status)
+    else:
+        report.bad(name, title, (when, key, project, expected, status, where))
+
+
+def check_interrupt(report, actual, key, project, when, claude_version, awaiting, where):
+    name, title = "I", "Остановка хода или отказ: «Закончил» или «Задал вопрос»"
+    if not actual.known(key, when - SETTLE, when + SETTLE):
+        report.skip(name, title)
+        return
+    expected = awaiting or "Done"
+    if actual.version_at(when) < INTERRUPT_VERSION:
+        report.note(name, title, "до 3.16: " + str(actual.status_at(key, when + SETTLE)))
+        return
+    if claude_version and version_parts(claude_version) < CLAUDE_INTERRUPT_VERSION:
+        report.note(name, title, "Claude Code без хука")
+        return
+    found = actual.event_near(key, when - SETTLE, when + SETTLE, "claude Interrupt ")
+    if found is None:
+        if actual.status_at(key, when + SETTLE) in ("removed", "gone"):
+            report.note(name, title, "тред закрыт")
+        elif actual.event_near(key, when - EARLY, when + SETTLE, "claude UserPromptSubmit "):
+            report.note(name, title, "сразу новый запрос")
+        else:
+            report.bad(name, title, (when, key, project, expected, "Interrupt не пришёл", where))
+        return
+    status = found[0]
+    if status == "Working" and actual.had_background(key, when):
+        report.note(name, title, "фоновые задачи")
+    elif status == "Error":
+        report.note(name, title, "агент держит Error")
+    elif status in (("Question",) if awaiting else ("Done", "DoneIdle", "Idle")):
+        report.ok(name, title)
     else:
         report.bad(name, title, (when, key, project, expected, status, where))
 
@@ -372,6 +420,7 @@ def check_question(report, actual, key, project, start, end, where):
 
 def check_errors(report, actual, api_errors):
     name, title = "E", "«Ошибка»: есть ошибка API в транскрипте"
+    report.check(name, title)
     for when, key, cause in actual.errors:
         if key not in api_errors:
             report.skip(name, title)
@@ -385,11 +434,12 @@ def check_errors(report, actual, api_errors):
 
 def check_timeouts(report, actual):
     name, title = "W", "«Работаю» снят таймаутом (пропущен конец хода)"
+    report.check(name, title)
     for when, key, after in actual.timeouts:
         report.bad(name, title, (when, key, "", "Stop до таймаута", after, "housekeeping"))
 
 
-def render(report, since, actual, sessions):
+def render(report, since, actual, sessions, limit):
     lines = ["# Сверка AgentGlow с транскриптами Claude Code", ""]
     lines.append("Период: с " + local(since) + ", тредов с транскриптом: " + str(sessions) + ".")
     source = []
@@ -411,16 +461,16 @@ def render(report, since, actual, sessions):
         if not entry["bad"]:
             continue
         lines += ["", "## " + name + ". " + entry["title"], "", "| Время | Тред | Проект | Ожидалось | AgentGlow | Где |", "|---|---|---|---|---|---|"]
-        for when, key, project, expected, status, where in sorted(entry["bad"])[-MAX_EXAMPLES:]:
+        for when, key, project, expected, status, where in sorted(entry["bad"])[-limit if limit else 0:]:
             lines.append("| " + local(when) + " | " + key + " | " + project + " | " + str(expected) + " | " + str(status) + " | " + where + " |")
-        if len(entry["bad"]) > MAX_EXAMPLES:
+        if limit and len(entry["bad"]) > limit:
             lines.append("")
-            lines.append("Показаны последние " + str(MAX_EXAMPLES) + " из " + str(len(entry["bad"])) + ".")
+            lines.append("Показаны последние " + str(limit) + " из " + str(len(entry["bad"])) + ".")
     return "\n".join(lines) + "\n"
 
 
-def main():
-    args = parse_args()
+def main(arguments=None):
+    args = parse_args(arguments)
     since = dt.datetime.now(LOCAL) - dt.timedelta(days=args.days)
     actual = load_actual(args.data, since)
     report = Report()
@@ -440,7 +490,7 @@ def main():
         reconcile_session(report, actual, key, project, path, events)
     check_errors(report, actual, api_errors)
     check_timeouts(report, actual)
-    text = render(report, since, actual, sessions)
+    text = render(report, since, actual, sessions, None if args.out else MAX_EXAMPLES)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as handle:
             handle.write(text)

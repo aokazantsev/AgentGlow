@@ -1,0 +1,9 @@
+{"about": "остановка вне хода статус не зажигает и ошибку не снимает"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "Interrupt", "reason": "rewind"}, "expect": "Idle"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop"}, "expect": "Done"}
+{"after": 60, "expect": "DoneIdle"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Interrupt", "reason": "rewind"}, "expect": "DoneIdle"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "StopFailure"}, "expect": "Error"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Interrupt", "reason": "stop"}, "expect": "Error"}

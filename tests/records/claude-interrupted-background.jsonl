@@ -1,0 +1,14 @@
+{"about": "ход остановлен, а фоновые задачи прошлого хода идут: гаснет их концом или таймаутом"}
+{"after": 0, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 5, "event": {"session_id": "11111111", "hook_event_name": "Stop", "background_tasks": [0]}, "expect": "Working"}
+{"after": 20, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 4, "event": {"session_id": "11111111", "hook_event_name": "Interrupt", "reason": "stop"}, "expect": "Working"}
+{"after": 60, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "<task-notification>"}, "expect": "Working"}
+{"after": 3, "event": {"session_id": "11111111", "hook_event_name": "Stop", "background_tasks": [0]}, "expect": "Working"}
+{"after": 2000, "expect": "Working"}
+{"after": 20, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 4, "event": {"session_id": "11111111", "hook_event_name": "Interrupt", "reason": "stop"}, "expect": "Working"}
+{"after": 20, "event": {"session_id": "11111111", "hook_event_name": "UserPromptSubmit", "prompt": "text"}, "expect": "Working"}
+{"after": 4, "event": {"session_id": "11111111", "hook_event_name": "Interrupt", "reason": "stop"}, "expect": "Working"}
+{"after": 1794, "expect": "Working"}
+{"after": 6, "expect": "Idle"}

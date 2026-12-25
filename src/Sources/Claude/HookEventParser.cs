@@ -27,6 +27,8 @@ namespace AgentGlow.Sources.Claude
         private const string PlainPromptForm = "text";
         private static readonly Regex ServiceTag = new Regex(@"\G<[a-z]+(?:-[a-z]+)+[ >]");
         private const int MaxServiceTagLength = 40;
+        private static readonly Regex PlainReason = new Regex(@"^[a-z_]{1,24}\z");
+        private const string UnknownReason = "unknown";
 
         public static HookEvent Parse(string json)
         {
@@ -49,6 +51,11 @@ namespace AgentGlow.Sources.Claude
                 int start = AutomaticPrefixPosition(prompt);
                 hookEvent.IsAutomaticWake = start >= 0;
                 hookEvent.PromptForm = PromptForm(prompt, start >= 0 ? start : AfterReminders(prompt));
+            }
+            if (hookEvent.EventName == "Interrupt")
+            {
+                string reason = Field(root, json, "reason") ?? "";
+                hookEvent.InterruptReason = PlainReason.IsMatch(reason) ? reason : UnknownReason;
             }
             if (string.IsNullOrEmpty(hookEvent.SessionId) || string.IsNullOrEmpty(hookEvent.EventName)) return null;
             if (!IsPlain(hookEvent.SessionId, MaxIdLength) || !IsPlain(hookEvent.EventName, MaxNameLength)) return null;

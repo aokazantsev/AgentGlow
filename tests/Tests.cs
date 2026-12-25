@@ -101,6 +101,7 @@ namespace AgentGlow
                 ParserFields,
                 ParserPrompts,
                 ParserReply,
+                ParserInterrupt,
                 ParserRejects,
                 RecordHasNoTexts,
                 RecordReplaysTheSame,
@@ -122,7 +123,8 @@ namespace AgentGlow
                 ProfileSources,
                 ProfileUnreadableSettings,
                 ProfileReset,
-                ProfileIntegrations
+                ProfileIntegrations,
+                HooksOfPreviousVersion
             };
             foreach (Action test in tests) Run(test.Method.Name, test);
             string[] records = Directory.GetFiles(recordsDirectory, "*.jsonl");
@@ -313,6 +315,18 @@ namespace AgentGlow
             Check(!awaits("{\"ask\":\" \",\"blocked\":false}"), "empty question");
         }
 
+        private static void ParserInterrupt()
+        {
+            Equal(Hook("\"hook_event_name\":\"Interrupt\",\"source\":\"user\",\"reason\":\"permission_denied\"").InterruptReason, "permission_denied", "reason of the interrupt");
+            Equal(Hook("\"hook_event_name\":\"Interrupt\",\"reason\":\"Some text\"").InterruptReason, "unknown", "text is not a reason");
+            Equal(Hook("\"hook_event_name\":\"Interrupt\"").InterruptReason, "unknown", "interrupt without a reason");
+            Equal(Hook("\"hook_event_name\":\"SessionEnd\",\"reason\":\"other\"").InterruptReason, null, "reason of another event");
+            var source = new ClaudeSource(new FakeShellProbe());
+            source.Handle(new EventRequest { Body = "{\"session_id\":\"s\",\"hook_event_name\":\"Interrupt\",\"reason\":\"stop\"}" }, DateTime.UtcNow);
+            Equal(source.LastEventLabel, "Interrupt stop", "label of the interrupt");
+            Equal(source.LastTurnKey, "s", "interrupt ends the turn");
+        }
+
         private static void ParserRejects()
         {
             Equal(HookEventParser.Parse(""), null, "empty body");
@@ -335,6 +349,7 @@ namespace AgentGlow
                 "\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Edit\",\"tool_input\":{\"zzsecret\":\"zzsecret\"},\"tool_response\":\"zzsecret\"",
                 "\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"mcp__ccd_turn__wrap_up\",\"tool_input\":{\"ask\":\"zzsecret\",\"recap\":\"zzsecret\"}",
                 "\"hook_event_name\":\"Notification\",\"message\":\"zzsecret\"",
+                "\"hook_event_name\":\"Interrupt\",\"source\":\"zzsecret 1\",\"reason\":\"zzsecret 1\",\"transcript_path\":\"zzsecret\"",
                 "\"hook_event_name\":\"Stop\",\"background_tasks\":[{\"command\":\"zzsecret\"}],\"last_assistant_message\":\"zzsecret\""
             };
             foreach (string body in bodies)
@@ -355,7 +370,8 @@ namespace AgentGlow
                 "\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"Bash\",\"agent_id\":\"a1\",\"tool_input\":{\"command\":\"ls\"}",
                 "\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"mcp__ccd_turn__wrap_up\",\"tool_input\":{\"ask\":\"Which?\"}",
                 "\"hook_event_name\":\"Notification\",\"message\":\"Claude needs your permission\"",
-                "\"hook_event_name\":\"Stop\",\"background_tasks\":[{},{}]"
+                "\"hook_event_name\":\"Stop\",\"background_tasks\":[{},{}]",
+                "\"hook_event_name\":\"Interrupt\",\"reason\":\"stop\""
             };
             foreach (string body in bodies)
             {
@@ -364,6 +380,7 @@ namespace AgentGlow
                 Equal(replayed.EventName, original.EventName, "replayed name");
                 Equal(replayed.IsAutomaticWake, original.IsAutomaticWake, "replayed wake: " + body);
                 Equal(replayed.PromptForm, original.PromptForm, "replayed prompt form: " + body);
+                Equal(replayed.InterruptReason, original.InterruptReason, "replayed interrupt: " + body);
                 Equal(replayed.AwaitsUserReply, original.AwaitsUserReply, "replayed question: " + body);
                 Equal(replayed.BackgroundTaskCount, original.BackgroundTaskCount, "replayed background tasks: " + body);
                 Equal(replayed.AgentId, original.AgentId, "replayed agent: " + body);
@@ -692,6 +709,21 @@ namespace AgentGlow
             SetupProfile.ApplyIntegrations(Before(), notes);
             Check(!ClaudeHooks.AreInstalled(TestPort) && !File.Exists(OpenCodePlugin.PluginPath), "both integrations are removed");
             Equal(Json(JsonText.ParseObject(File.ReadAllText(ClaudeHooks.SettingsPath))), Json(JsonText.ParseObject(foreign)), "foreign settings are the same after removal");
+        }
+
+        private static void HooksOfPreviousVersion()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ClaudeHooks.SettingsPath));
+            ClaudeHooks.Install(TestPort);
+            Dictionary<string, object> root = JsonText.ParseObject(File.ReadAllText(ClaudeHooks.SettingsPath));
+            string complete = Json(root);
+            Check(((Dictionary<string, object>)root["hooks"]).Remove("Interrupt"), "interrupt hook is installed");
+            File.WriteAllText(ClaudeHooks.SettingsPath, Json(root));
+            Check(!ClaudeHooks.AreInstalled(TestPort), "hooks without the interrupt are incomplete");
+            ClaudeHooks.Install(TestPort);
+            Check(ClaudeHooks.AreInstalled(TestPort), "update adds the interrupt hook");
+            Equal(File.ReadAllText(ClaudeHooks.SettingsPath).Split(new[] { ClaudeHooks.Url(TestPort) }, StringSplitOptions.None).Length,
+                complete.Split(new[] { ClaudeHooks.Url(TestPort) }, StringSplitOptions.None).Length, "update does not repeat hooks");
         }
     }
 }

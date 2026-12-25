@@ -19,10 +19,11 @@
 | Разрешение дано | Работаю в течение секунды | З `claude-permission-edit`, `claude-permission-powershell`; Ч | З `opencode-permission-given`; Ч | присылает само приложение |
 | Разрешение дано, команда идёт долго | Работаю сразу, а не после конца команды | З `claude-permission-long-command`, `claude-permission-old-shell`; Ч | З `opencode-permission-given`; Ч | присылает само приложение |
 | Разрешение отклонено, агент продолжает | Работаю, затем Закончил | З `claude-permission-refused`, `claude-permission-denied` | З `opencode-interrupted`; Ч | присылает само приложение |
-| Разрешение отклонено, агент остановился | Закончил | сигнала нет: «Нужно разрешение» до следующего запроса, З `claude-permission-rejected`; Ч | З `opencode-interrupted`; Ч | присылает само приложение |
+| Разрешение отклонено, агент остановился | Закончил | З `claude-permission-rejected`, `claude-interrupted-subagent`; Ч | З `opencode-interrupted`; Ч | присылает само приложение |
 | Ждут разрешения двое или рядом работает другой агент | Нужно разрешение, пока не решён каждый запрос | З `claude-permission-subagent`, `claude-permission-other-command`, `claude-permission-foreign-shell`, `claude-permission-powershell-others` | З `opencode-permission-child` | нет понятия |
 | Ошибка хода | Ошибка до следующего запроса | З `claude-error` | З `opencode-error`, `opencode-retry`; П | З `generic-statuses` |
-| Прерывание | Закончил | сигнала нет: «Работаю» до таймаута 30 минут, З `claude-interrupted` | З `opencode-interrupted`; Ч | присылает само приложение |
+| Прерывание | Закончил; ждал ответа — Задал вопрос; прошлый ход оставил фоновые задачи — Работаю до следующего конца хода или таймаута | З `claude-interrupted`, `claude-interrupted-reply`, `claude-interrupted-background`, `claude-interrupted-idle`; Ч | З `opencode-interrupted`; Ч | присылает само приложение |
+| Конец хода не дошёл | Работаю до таймаута 30 минут | З `claude-turn-end-lost` | таймаут тот же | таймаут тот же |
 | Субагенты | Работаю, пока работает хоть один | З `claude-subagents`, П | З `opencode-subagent`, П | нет понятия |
 | Фоновые задачи после хода | Работаю, пока они идут | З `claude-background`, П | сигнала нет: видны только субагенты | нет понятия |
 | Пробуждение приложением или сообщение другого треда | Работаю, а в конце снова вопрос, если он ждал | З `claude-reply-*` (по записи на вид пробуждения), П | вид начала хода не передаётся: вопрос снимает только ответ на него | нет понятия |
@@ -30,6 +31,9 @@
 | Агент закрыт | треда нет | З `claude-session-end`, `claude-process-killed` | З `opencode-deleted`, П | З `generic-statuses` |
 | Агент упал | треда нет; сервер OpenCode упал — Ошибка | З `claude-process-killed` | тест `OpenCodeCrash` | по смерти процесса `pid` |
 | AgentGlow перезапущен | прежний статус; вопрос хода сохраняется | З `claude-restart-question`, `claude-restart-working` | З `opencode-restart` | тредов нет до следующего события |
+
+У Claude Code отказ и прерывание приходят хуком `Interrupt` (версия 2.1.335 и новее). На старой версии сигнала нет:
+«Нужно разрешение» горит до следующего запроса, «Работаю» — до таймаута.
 
 ## Порядок
 
